@@ -6,9 +6,9 @@ from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
-from api.database import Base, get_db, get_readonly_db
-from api.main import app
-from .tests import seed
+from database import Base, get_db, get_readonly_db
+from main import app
+from tests import seed
 
 MOCK_DB = Path(__file__).parent / "tests" / "mock.db"
 

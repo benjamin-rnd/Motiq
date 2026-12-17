@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 
 import crud
 from auth import verify_api_key, verify_hmac_signature, verify_timestamp
-from database import Base, engine, get_db
+from database import Base, engine, get_db, get_readonly_db
 from orm_models import Event
 from pydantic_schemas import EventBatch
 
