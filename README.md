@@ -52,21 +52,16 @@ The *server* is a FastAPI application and a SQLite database.
 1. Clone the repository and install dependencies:
 ```bash
 git clone https://github.com/benjamin-rnd/Motiq
-cd Motiq
-python -m venv .venv && source .venv/bin/activate
-pip install -r api/requirements.txt
+cd Motiq/api
+uv sync
 ```
-2. Start the server:
+2. Start the server (from the `api/` directory):
 ```bash
-uvicorn api.main:app --host 127.0.0.1 --port 8000
+uv run uvicorn main:app --host 127.0.0.1 --port 8000
 ```
 
 > [!TIP]
 > I recommended to run uvicorn as a `systemd` service behind a reverse proxy like Caddy or nginx.
-
-> Detailed setup instructions, including reverse proxy configuration, will be 
-> available in the server documentation soon.
-
 
 ## Usage
 

@@ -3,8 +3,8 @@ import json
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from api.orm_models import Event as EventModel
-from api.pydantic_schemas import EventBatch, Event as EventSchema
+from orm_models import Event as EventModel
+from pydantic_schemas import EventBatch, Event as EventSchema
 
 # MARK: Create
 def create_event(db: Session, event_batch: EventBatch):
