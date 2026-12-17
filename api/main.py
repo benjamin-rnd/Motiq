@@ -4,11 +4,11 @@ from fastapi import FastAPI, Request, Depends, HTTPException, status
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.orm import Session
 
-import api.crud as crud
-from api.auth import verify_api_key, verify_hmac_signature, verify_timestamp
-from api.database import Base, engine, get_db, get_readonly_db
-from api.orm_models import Event
-from api.pydantic_schemas import EventBatch
+import crud
+from auth import verify_api_key, verify_hmac_signature, verify_timestamp
+from database import Base, engine, get_db
+from orm_models import Event
+from pydantic_schemas import EventBatch
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
