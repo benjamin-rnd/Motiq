@@ -7,6 +7,9 @@ import pytest
 from dotenv import load_dotenv
 from fastapi.testclient import TestClient
 
+from auth import generate_hmac_signature
+from orm_models import Event
+
 load_dotenv()
 key = os.getenv("API_KEY") or ""
 secret = os.getenv("API_SECRET") or ""
@@ -20,7 +23,6 @@ def test_get_device_breakdown(client: TestClient):
 def test_post_add_event_batch_success(client: TestClient, db, event_batch_payload):
     payload_bytes = json.dumps(event_batch_payload, separators = (',', ':')).encode()
     timestamp = str(int(time.time()))
-    from api.auth import generate_hmac_signature
     signature = generate_hmac_signature(timestamp, payload_bytes)
 
     response = client.post(
@@ -31,7 +33,6 @@ def test_post_add_event_batch_success(client: TestClient, db, event_batch_payloa
             }, 
         json=event_batch_payload)
     
-    from api.orm_models import Event
     events = db.query(Event).filter(Event.user_id == "post_request_test").all()
 
     assert response.status_code == 201
@@ -56,7 +57,6 @@ def test_post_add_event_batch_invalid_signature(client: TestClient, db, event_ba
             }, 
         json=event_batch_payload)
 
-    from api.orm_models import Event
     events = db.query(Event).filter(Event.user_id == "post_request_test").all()
 
     assert response.status_code == 401
@@ -72,7 +72,6 @@ def test_post_add_event_batch_missing_header_signature(client: TestClient, db, e
         headers={"X-Timestamp": timestamp},
         json=event_batch_payload)
 
-    from api.orm_models import Event
     events = db.query(Event).filter(Event.user_id == "post_request_test").all()
 
     assert response.status_code == 401
@@ -82,7 +81,6 @@ def test_post_add_event_batch_missing_header_signature(client: TestClient, db, e
 def test_post_add_event_batch_missing_header_timestamp(client: TestClient, db, event_batch_payload):
     payload_bytes = json.dumps(event_batch_payload, separators = (',', ':')).encode()
     timestamp = str(int(time.time()))
-    from api.auth import generate_hmac_signature
     signature = generate_hmac_signature(timestamp, payload_bytes)
 
     response = client.post(
@@ -90,7 +88,6 @@ def test_post_add_event_batch_missing_header_timestamp(client: TestClient, db, e
         headers={"X-Signature": signature},
         json=event_batch_payload)
 
-    from api.orm_models import Event
     events = db.query(Event).filter(Event.user_id == "post_request_test").all()
 
     assert response.status_code == 401
@@ -101,7 +98,6 @@ def test_post_add_event_batch_expired_timestamp(client: TestClient, db, event_ba
     payload_bytes = json.dumps(event_batch_payload, separators = (',', ':')).encode()
 
     expired_timestamp = str(int(time.time()) - 301)
-    from api.auth import generate_hmac_signature
     signature = generate_hmac_signature(expired_timestamp, payload_bytes)
 
     response = client.post(
@@ -112,7 +108,6 @@ def test_post_add_event_batch_expired_timestamp(client: TestClient, db, event_ba
             }, 
         json=event_batch_payload)
     
-    from api.orm_models import Event
     events = db.query(Event).filter(Event.user_id == "post_request_test").all()
 
     assert response.status_code == 401
