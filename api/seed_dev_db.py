@@ -1,6 +1,6 @@
-from api.database import SessionLocal, Base, engine
-import api.orm_models
-from api.tests.seed import seed
+from database import SessionLocal, Base, engine
+import orm_models
+from tests.seed import seed
 
 def seedDB():
     Base.metadata.create_all(bind=engine)
