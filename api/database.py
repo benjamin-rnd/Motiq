@@ -3,7 +3,7 @@ from sqlalchemy.orm import declarative_base
 from sqlalchemy.orm import sessionmaker
 
 DATABASE_URL = "sqlite:///./database.db"
-READONLY_DATABASE_URL = "sqlite:///./database.db?mode=ro&uri=true"
+READONLY_DATABASE_URL = "sqlite:///file:./database.db?mode=ro&uri=true"
 
 engine = create_engine(
     DATABASE_URL,
