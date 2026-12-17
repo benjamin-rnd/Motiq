@@ -1,4 +1,9 @@
 #!/bin/sh
-cd "$(git rev-parse --show-toplevel)/api" || exit 1
-uv run --locked pytest tests/
+cd "$(git rev-parse --show-toplevel)" || exit 1
 
+if git diff --quiet origin/main...HEAD -- api; then
+    echo "No changes in api/, Tests skipped."
+    exit 0
+fi
+
+cd api && uv run --locked pytest tests/
