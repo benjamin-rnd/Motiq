@@ -70,7 +70,7 @@ def get_device_breakdown(db: Session = Depends(get_readonly_db), key: str = Depe
     return crud.get_property_breakdown(db, "device_model")
 
 @app.get("/analytics/environment/breakdown", status_code=status.HTTP_200_OK)
-def get_environment_breakdown(db: Session = Depends(get_db), key: str = Depends(verify_api_key)):
+def get_environment_breakdown(db: Session = Depends(get_readonly_db), key: str = Depends(verify_api_key)):
     return {
         "os_version": crud.get_property_breakdown(db, "os_version"),
         "color_scheme": crud.get_property_breakdown(db, "color_scheme"),

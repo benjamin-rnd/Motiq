@@ -1,4 +1,3 @@
-import shutil
 from pathlib import Path
 
 import pytest
@@ -22,19 +21,35 @@ def db():
     # teardown
     session.close()
 
-@pytest.fixture(scope="session", autouse=True)
-def seed_database(db):
-    seed.seed(db)
+@pytest.fixture(scope="session")
+def readonly_db(db):
+    engine = create_engine(
+        f"sqlite:///file:{MOCK_DB}?mode=ro&uri=true",
+        connect_args={"check_same_thread": False}
+    )
+    Session = sessionmaker(bind=engine)
+    session = Session()
+    yield session
+    # teardown
+    session.close()
+    engine.dispose()
 
 @pytest.fixture(scope="session")
-def client(db):
+def client(db, readonly_db):
     def override_get_db():
         yield db
 
+    def override_get_readonly_db():
+        yield readonly_db
+
     app.dependency_overrides[get_db] = override_get_db
-    app.dependency_overrides[get_readonly_db] = override_get_db
+    app.dependency_overrides[get_readonly_db] = override_get_readonly_db
     yield TestClient(app)
     app.dependency_overrides.clear()
+
+@pytest.fixture(scope="session", autouse=True)
+def seed_database(db):
+    seed.seed(db)
 
 @pytest.fixture
 def event_batch_payload():
