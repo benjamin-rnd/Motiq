@@ -119,6 +119,15 @@ a {
   cursor: pointer;
 }
 
+/* The About entry opens a dialog, so it is a button styled like the links */
+button.nav-item {
+  width: 100%;
+  border: none;
+  background: none;
+  font: inherit;
+  text-align: left;
+}
+
 .nav-item:hover {
   background: var(--active-bg);
 }
@@ -632,4 +641,68 @@ a {
 
 .connection-status.is-error {
   color: #d64545;
+}
+
+/* MARK: About dialog */
+.about-title {
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.3px;
+}
+
+.about-tagline {
+  margin: 4px 0 16px;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.about-details {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 0;
+  border-top: 1px solid var(--border);
+}
+
+.about-details div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  font-size: 13px;
+}
+
+.about-details dt {
+  color: var(--text-secondary);
+}
+
+.about-details dd {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.about-links {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px 0;
+  border-top: 1px solid var(--border);
+  font-size: 13px;
+}
+
+.about-links a,
+.about-legal a {
+  color: var(--accent-returning);
+}
+
+.about-links a:hover,
+.about-legal a:hover {
+  text-decoration: underline;
+}
+
+.about-legal {
+  font-size: 12px;
+  color: var(--text-secondary);
 }

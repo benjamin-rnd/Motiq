@@ -45,10 +45,10 @@
 
       <ul class="nav-list nav-list--bottom">
         <li>
-          <a href="#" class="nav-item disabled" data-label="About">
+          <button type="button" class="nav-item" id="about-open" data-label="About">
             <img src="icons/info.svg" alt="" class="icon" />
             <span class="nav-label">About</span>
-          </a>
+          </button>
         </li>
       </ul>
     </nav>
@@ -263,6 +263,37 @@
           <button class="btn btn--primary" type="submit">Save</button>
         </div>
       </div>
+    </form>
+  </dialog>
+
+  <!-- MARK: About dialog -->
+  <dialog class="dialog" id="about-dialog" aria-labelledby="about-title">
+    <h2 class="about-title" id="about-title">Motiq</h2>
+    <p class="about-tagline">Self-hosted, privacy-friendly analytics for iOS apps</p>
+
+    <dl class="about-details">
+      <div>
+        <dt>API version</dt>
+        <dd id="about-version">—</dd>
+      </div>
+      <div>
+        <dt>Connected to</dt>
+        <dd id="about-server">—</dd>
+      </div>
+    </dl>
+
+    <ul class="about-links">
+      <li><a href="https://github.com/benjamin-rnd/Motiq" target="_blank" rel="noopener noreferrer">GitHub repository</a></li>
+      <li><a href="https://github.com/benjamin-rnd/Motiq/blob/main/NOTICES" target="_blank" rel="noopener noreferrer">Third-party notices</a></li>
+      <li><a href="https://github.com/benjamin-rnd/Motiq/issues/new?template=bug_report.md" target="_blank" rel="noopener noreferrer">Report an issue</a></li>
+    </ul>
+
+    <form class="dialog-actions" method="dialog">
+      <p class="about-legal">
+        © 2026 Benjamin Arndt ·
+        <a href="https://github.com/benjamin-rnd/Motiq/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">MIT License</a>
+      </p>
+      <button class="btn" type="submit" autofocus>Close</button>
     </form>
   </dialog>
 

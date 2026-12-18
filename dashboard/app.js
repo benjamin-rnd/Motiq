@@ -606,6 +606,42 @@ document.addEventListener('DOMContentLoaded', () => {
     if (connectionChanged) loadOverview();
   });
 
+  // MARK: About dialog
+  const aboutDialog = document.getElementById('about-dialog');
+  const aboutVersion = document.getElementById('about-version');
+  const aboutServer = document.getElementById('about-server');
+
+  // Each opening gets a number, so a slow answer from an earlier one is ignored
+  let aboutRun = 0;
+
+  // The version comes from the API's /health endpoint, which reads it from
+  // api/pyproject.toml. The dashboard cannot read that file itself: pages
+  // opened from file:// may not fetch other local files.
+  async function loadApiVersion() {
+    const run = ++aboutRun;
+    if (!isConnectionConfigured()) {
+      aboutVersion.textContent = 'Not connected';
+      return;
+    }
+    aboutVersion.textContent = 'Loading…';
+    let text;
+    try {
+      const health = await apiFetch('/health');
+      text = health.version ?? 'Unknown';
+    } catch {
+      text = 'Unavailable';
+    }
+    if (run === aboutRun) aboutVersion.textContent = text;
+  }
+
+  document.getElementById('about-open').addEventListener('click', () => {
+    const baseUrl = normalizeBaseUrl(readSettings().baseUrl);
+    aboutServer.textContent = baseUrl || 'Not configured';
+    aboutServer.title = baseUrl;
+    aboutDialog.showModal();
+    loadApiVersion();
+  });
+
   // MARK: Start
   if (isConnectionConfigured()) {
     loadOverview();
