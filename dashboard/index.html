@@ -111,16 +111,16 @@
           </div>
         </div>
 
-        <div class="card card--stat card--stat-dual" style="grid-column: span 2;">
+        <div class="card card--stat card--stat-dual">
           <span class="card-label">Avg. Sessions per Day</span>
           <div class="stat-dual">
-            <div>
+            <div class="has-tooltip" data-tooltip="Last 7 days">
               <span class="card-value" id="stat-spd-7d">—</span>
-              <span class="stat-period">last 7 days</span>
+              <span class="stat-period">7d</span>
             </div>
-            <div>
+            <div class="has-tooltip" data-tooltip="Last 30 days">
               <span class="card-value" id="stat-spd-30d">—</span>
-              <span class="stat-period">last 30 days</span>
+              <span class="stat-period">30d</span>
             </div>
           </div>
         </div>
@@ -153,7 +153,7 @@
           <div class="donut-charts donut-charts--single">
             <div class="donut-wrap">
               <canvas id="chart-os"></canvas>
-              <div class="donut-legend" id="legend-os"></div>
+              <div class="donut-legend donut-legend--scroll" id="legend-os"></div>
             </div>
           </div>
         </div>

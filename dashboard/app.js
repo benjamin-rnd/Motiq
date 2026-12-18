@@ -13,6 +13,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const next = isDark ? 'light' : 'dark';
     document.documentElement.dataset.theme = next;
     localStorage.setItem('motiq-theme', next);
+    applyThemeToCharts();
   });
 
   // MARK: Sidebar collapse
@@ -90,6 +91,21 @@ document.addEventListener('DOMContentLoaded', () => {
       .getPropertyValue('--border').trim();
   }
 
+  // Bar charts read their grid and tick colors from CSS variables when they
+  // are created, so they are tracked here and recolored when the theme changes.
+  const themedCharts = [];
+
+  function applyThemeToCharts() {
+    const text = getTextColor();
+    const grid = getGridColor();
+    for (const chart of themedCharts) {
+      chart.options.scales.x.grid.color = grid;
+      chart.options.scales.x.ticks.color = text;
+      chart.options.scales.y.ticks.color = text;
+      chart.update('none');
+    }
+  }
+
   function sortDescending(labels, values, absolutes = []) {
     const paired = labels.map((label, i) => ({ label, value: values[i], absolute: absolutes[i] ?? null }));
     paired.sort((a, b) => b.value - a.value);
@@ -98,6 +114,18 @@ document.addEventListener('DOMContentLoaded', () => {
       values:    paired.map(p => p.value),
       absolutes: paired.map(p => p.absolute),
     };
+  }
+
+  // Marks a scrolling legend with .has-more while entries are hidden below,
+  // which fades out its bottom edge as a hint to scroll.
+  function watchLegendOverflow(legend) {
+    const update = () => {
+      const hiddenBelow = legend.scrollHeight - legend.scrollTop - legend.clientHeight;
+      legend.classList.toggle('has-more', hiddenBelow > 1);
+    };
+    legend.addEventListener('scroll', update, { passive: true });
+    new ResizeObserver(update).observe(legend);
+    update();
   }
 
   // MARK: Generic donut chart
@@ -116,6 +144,10 @@ document.addEventListener('DOMContentLoaded', () => {
             ${label}: ${pcts[i]}%${absStr}
           </div>`;
       }).join('');
+    }
+
+    if (legend?.classList.contains('donut-legend--scroll')) {
+      watchLegendOverflow(legend);
     }
 
     return new Chart(ctx, {
@@ -149,7 +181,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (wrap) wrap.style.height = `${totalHeight}px`;
 
     const ctx = canvas.getContext('2d');
-    return new Chart(ctx, {
+    const chart = new Chart(ctx, {
       type: 'bar',
       data: {
         labels,
@@ -194,6 +226,8 @@ document.addEventListener('DOMContentLoaded', () => {
         }
       }
     });
+    themedCharts.push(chart);
+    return chart;
   }
 
   // MARK: Load data
@@ -242,11 +276,15 @@ document.addEventListener('DOMContentLoaded', () => {
       // MARK: Environment
       // OS Version
       const osKeys = Object.keys(environment.os_version.percentage);
-      renderDonut(
-        'chart-os', 'legend-os',
+      // Sorted by share so the most common versions are visible without scrolling
+      const osSorted = sortDescending(
         osKeys,
         osKeys.map(k => environment.os_version.percentage[k]),
         osKeys.map(k => environment.os_version.absolute[k])
+      );
+      renderDonut(
+        'chart-os', 'legend-os',
+        osSorted.labels, osSorted.values, osSorted.absolutes
       );
 
       // Color Scheme

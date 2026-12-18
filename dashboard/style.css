@@ -241,7 +241,10 @@ a {
 .grid-main {
   display: grid;
   grid-template-columns: 1fr 1fr 1fr 2fr;
-  grid-auto-rows: auto;
+  /* The first row hugs the stat cards. The tall New vs. Returning card
+     spans both rows, so its extra height goes into the flexible second
+     row instead of widening the gap between the stat card rows. */
+  grid-template-rows: auto 1fr;
   gap: var(--gap);
   align-items: start;
 }
@@ -254,17 +257,54 @@ a {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   gap: var(--gap);
-  align-items: start;
+  /* Cards in a row share the height of the tallest one */
+  align-items: stretch;
 }
 
-/* Single donut (centered, no side-by-side) */
+/* Single donut: left-aligned in the card, legend centered under the donut */
 .donut-charts--single {
   justify-content: flex-start;
 }
 
 .donut-charts--single .donut-wrap {
   flex: none;
-  align-items: flex-start;
+  align-items: center;
+}
+
+/* Environment donut cards fill the row height so a scrolling legend
+   can use the space left by the tallest neighbouring card */
+.grid-env .card--donut {
+  display: flex;
+  flex-direction: column;
+}
+
+.grid-env .donut-charts {
+  flex: 1;
+  min-height: 0;
+  align-items: stretch;
+}
+
+/* A legend that may hold many entries (e.g. OS versions). Its zero base
+   height keeps it from growing the row; it then fills the space the other
+   cards in the row provide. Entries flow into two columns, and the legend
+   scrolls only when even that is not enough. */
+.donut-legend.donut-legend--scroll {
+  display: grid;
+  grid-template-columns: repeat(2, max-content);
+  grid-auto-rows: max-content;
+  column-gap: 14px;
+  row-gap: 4px;
+  flex: 1 1 0;
+  height: 0;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--text-secondary) transparent;
+}
+
+/* Fade out the bottom edge while more entries are hidden below */
+.donut-legend--scroll.has-more {
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 10px), transparent);
 }
 
 /* MARK: Cards */
@@ -289,18 +329,52 @@ a {
   color: var(--text-primary);
 }
 
-/* Stat card with two values side by side */
+/* Stat card with two values side by side, each with an inline period
+   suffix, so the card is as tall as a single-value stat card */
 .card--stat-dual .stat-dual {
   display: flex;
-  gap: 28px;
+  flex-wrap: nowrap;
+  gap: 20px;
   align-items: baseline;
 }
 
+.card--stat-dual .stat-dual > div {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  white-space: nowrap;
+}
+
 .stat-period {
-  display: block;
   font-size: 11px;
   color: var(--text-secondary);
-  margin-top: 3px;
+}
+
+/* MARK: Tooltips */
+.has-tooltip {
+  position: relative;
+  cursor: default;
+}
+
+.has-tooltip::after {
+  content: attr(data-tooltip);
+  position: absolute;
+  left: 0;
+  top: calc(100% + 6px);
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: var(--text-primary);
+  color: var(--bg);
+  font-size: 11px;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.12s;
+  z-index: 10;
+}
+
+.has-tooltip:hover::after {
+  opacity: 1;
 }
 
 /* Donut card */
@@ -325,6 +399,7 @@ a {
 }
 
 .donut-wrap canvas {
+  flex-shrink: 0;
   width: 120px !important;
   height: 120px !important;
 }
