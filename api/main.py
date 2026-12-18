@@ -1,11 +1,12 @@
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request, Depends, HTTPException, status
+from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.orm import Session
 
 import crud
 from auth import verify_api_key, verify_hmac_signature, verify_timestamp
-from database import Base, engine, get_db
+from database import Base, engine, get_db, get_readonly_db
 from orm_models import Event
 from pydantic_schemas import EventBatch
 
@@ -17,6 +18,13 @@ async def lifespan(app: FastAPI):
     # shutdown
 
 app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["null"],
+    allow_methods=["GET"],
+    allow_headers=["X-API-Key"],
+)
 
 # MARK: POST
 @app.post("/events/batch", status_code=status.HTTP_201_CREATED)
@@ -39,13 +47,34 @@ async def add_event_batch(request: Request, batch: EventBatch, db: Session = Dep
         crud.create_event(db, batch)
 
 # MARK: GET
+@app.get("/analytics/users/active", status_code=status.HTTP_200_OK)
+def get_dau_mau(db: Session = Depends(get_readonly_db), key: str = Depends(verify_api_key)):
+    return {"dau": crud.get_daily_active_users(db),
+            "mau": crud.get_monthly_active_users(db)}
+
+@app.get("/analytics/users/new-vs-returning", status_code=status.HTTP_200_OK)
+def get_new_vs_returning_users(days: int, db: Session = Depends(get_readonly_db), key: str = Depends(verify_api_key)):
+    return crud.get_new_vs_returning_users(db, days)
+
+@app.get("/analytics/sessions/summary", status_code=status.HTTP_200_OK)
+def get_session_summary(db: Session = Depends(get_readonly_db), key: str = Depends(verify_api_key)):
+    return {
+        "sessions_today": crud.get_sessions_today(db),
+        "avg_sessions_last_7d": crud.get_avg_sessions(db, 7),
+        "avg_sessions_last_30d": crud.get_avg_sessions(db, 30),
+        "avg_duration_per_session_30d": crud.get_avg_duration_per_session(db, 30)
+    }
+
 @app.get("/analytics/devices/breakdown", status_code=status.HTTP_200_OK)
-def get_device_breakdown(db: Session = Depends(get_db), key: str = Depends(verify_api_key)):
-    number_of_devices = crud.get_absolute_number_of_devices(db)
-    percentage_of_devices = crud.get_percentage_of_devices(db)
+def get_device_breakdown(db: Session = Depends(get_readonly_db), key: str = Depends(verify_api_key)):
+    return crud.get_property_breakdown(db, "device_model")
 
-    if number_of_devices == {}:
-        return "No devices found"
-
-    return {"number_of_devices": number_of_devices,
-            "percentage_of_devices": percentage_of_devices}
+@app.get("/analytics/environment/breakdown", status_code=status.HTTP_200_OK)
+def get_environment_breakdown(db: Session = Depends(get_readonly_db), key: str = Depends(verify_api_key)):
+    return {
+        "os_version": crud.get_property_breakdown(db, "os_version"),
+        "color_scheme": crud.get_property_breakdown(db, "color_scheme"),
+        "orientation": crud.get_property_breakdown(db, "orientation"),
+        "connectivity": crud.get_property_breakdown(db, "connectivity"),
+        "accessibility_features": crud.get_accessbility_features(db)
+    }
