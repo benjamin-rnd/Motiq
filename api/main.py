@@ -47,6 +47,10 @@ async def add_event_batch(request: Request, batch: EventBatch, db: Session = Dep
         crud.create_event(db, batch)
 
 # MARK: GET
+@app.get("/health", status_code=status.HTTP_200_OK)
+def check_health(key: str = Depends(verify_api_key)):
+    return {"status": "ok"}
+
 @app.get("/analytics/users/active", status_code=status.HTTP_200_OK)
 def get_dau_mau(db: Session = Depends(get_readonly_db), key: str = Depends(verify_api_key)):
     return {"dau": crud.get_daily_active_users(db),

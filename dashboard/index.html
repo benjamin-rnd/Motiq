@@ -66,7 +66,7 @@
         <button class="icon-btn" id="theme-toggle" title="Toggle dark mode">
           <img src="icons/dark_mode.svg" alt="Toggle dark mode" class="icon" />
         </button>
-        <button class="icon-btn" title="Settings">
+        <button class="icon-btn" id="settings-open" title="Settings">
           <img src="icons/settings.svg" alt="Settings" class="icon" />
         </button>
       </div>
@@ -202,6 +202,69 @@
 
     </main>
   </div>
+
+  <!-- MARK: Settings dialog -->
+  <dialog class="dialog" id="settings-dialog" aria-labelledby="settings-title">
+    <form id="settings-form" method="dialog" novalidate>
+      <h2 class="dialog-title" id="settings-title">Settings</h2>
+
+      <section class="dialog-section">
+        <h3 class="dialog-section-title">Connection</h3>
+
+        <label class="field">
+          <span class="field-label">Base URL</span>
+          <input class="input" type="url" id="settings-base-url" placeholder="https://your-domain.com" autocomplete="off" spellcheck="false" />
+        </label>
+
+        <div class="field">
+          <label class="field-label" for="settings-api-key">API key</label>
+          <div class="input-group">
+            <input class="input" type="password" id="settings-api-key" autocomplete="off" spellcheck="false" />
+            <button class="btn btn--ghost" type="button" id="settings-key-visibility" aria-controls="settings-api-key">Show</button>
+          </div>
+        </div>
+
+        <div class="connection-test">
+          <button class="btn" type="button" id="settings-test">Test connection</button>
+          <span class="connection-status" id="settings-test-status" role="status"></span>
+        </div>
+      </section>
+
+      <section class="dialog-section">
+        <h3 class="dialog-section-title">Appearance</h3>
+        <div class="field">
+          <span class="field-label" id="settings-theme-label">Theme</span>
+          <div class="segmented" role="radiogroup" aria-labelledby="settings-theme-label">
+            <label><input type="radio" name="theme" value="light" /><span>Light</span></label>
+            <label><input type="radio" name="theme" value="dark" /><span>Dark</span></label>
+            <label><input type="radio" name="theme" value="system" /><span>System</span></label>
+          </div>
+        </div>
+      </section>
+
+      <section class="dialog-section">
+        <h3 class="dialog-section-title">Data</h3>
+        <label class="field">
+          <span class="field-label">Auto-refresh</span>
+          <select class="input" id="settings-refresh">
+            <option value="0">Never</option>
+            <option value="60">Every minute</option>
+            <option value="300">Every 5 minutes</option>
+            <option value="900">Every 15 minutes</option>
+            <option value="1800">Every 30 minutes</option>
+          </select>
+        </label>
+      </section>
+
+      <div class="dialog-actions">
+        <button class="btn btn--ghost" type="button" id="settings-reset" title="Fill in the default values. Nothing changes until you save.">Reset to defaults</button>
+        <div class="dialog-actions-right">
+          <button class="btn" type="button" id="settings-cancel">Cancel</button>
+          <button class="btn btn--primary" type="submit">Save</button>
+        </div>
+      </div>
+    </form>
+  </dialog>
 
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
   <script src="app.js"></script>

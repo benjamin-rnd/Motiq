@@ -1,18 +1,84 @@
+// MARK: Settings
+// Settings saved in the settings dialog live in localStorage. A setting that
+// was never saved, or was saved with its default value, is not stored, so
+// the defaults (for the connection: the values in config.js) apply.
+const FILE_CONFIG = typeof CONFIG !== 'undefined' ? CONFIG : {};
+
+const STORAGE_KEYS = {
+  baseUrl:        'motiq-base-url',
+  apiKey:         'motiq-api-key',
+  theme:          'motiq-theme',
+  refreshSeconds: 'motiq-refresh-seconds',
+};
+
+const THEMES = ['light', 'dark', 'system'];
+
+function defaultSettings() {
+  return {
+    baseUrl:        FILE_CONFIG.baseUrl ?? '',
+    apiKey:         FILE_CONFIG.apiKey ?? '',
+    theme:          'system',
+    refreshSeconds: 300,
+  };
+}
+
+function readSettings() {
+  const defaults = defaultSettings();
+  const theme = localStorage.getItem(STORAGE_KEYS.theme);
+  const refresh = Number(localStorage.getItem(STORAGE_KEYS.refreshSeconds) ?? NaN);
+  return {
+    baseUrl:        localStorage.getItem(STORAGE_KEYS.baseUrl) ?? defaults.baseUrl,
+    apiKey:         localStorage.getItem(STORAGE_KEYS.apiKey) ?? defaults.apiKey,
+    theme:          THEMES.includes(theme) ? theme : defaults.theme,
+    refreshSeconds: Number.isFinite(refresh) && refresh >= 0 ? refresh : defaults.refreshSeconds,
+  };
+}
+
+function writeSettings(settings) {
+  const defaults = defaultSettings();
+  for (const [field, key] of Object.entries(STORAGE_KEYS)) {
+    if (settings[field] === defaults[field]) {
+      localStorage.removeItem(key);
+    } else {
+      localStorage.setItem(key, String(settings[field]));
+    }
+  }
+}
+
+function normalizeBaseUrl(url) {
+  return url.trim().replace(/\/+$/, '');
+}
+
 // MARK: Theme
-(function () {
-  const saved = localStorage.getItem('motiq-theme') ?? 'light';
-  document.documentElement.dataset.theme = saved;
-})();
+const darkSchemeQuery = window.matchMedia('(prefers-color-scheme: dark)');
+
+function resolveTheme(theme) {
+  if (theme === 'system') return darkSchemeQuery.matches ? 'dark' : 'light';
+  return theme;
+}
+
+function applyTheme() {
+  document.documentElement.dataset.theme = resolveTheme(readSettings().theme);
+}
+
+// Runs before the page renders, so it never flashes in the wrong theme
+applyTheme();
 
 document.addEventListener('DOMContentLoaded', () => {
 
   // MARK: Theme toggle
+  // Switches between light and dark explicitly, which also leaves "System"
   const themeToggle = document.getElementById('theme-toggle');
   themeToggle.addEventListener('click', () => {
     const isDark = document.documentElement.dataset.theme === 'dark';
-    const next = isDark ? 'light' : 'dark';
-    document.documentElement.dataset.theme = next;
-    localStorage.setItem('motiq-theme', next);
+    writeSettings({ ...readSettings(), theme: isDark ? 'light' : 'dark' });
+    applyTheme();
+    applyThemeToCharts();
+  });
+
+  darkSchemeQuery.addEventListener('change', () => {
+    if (readSettings().theme !== 'system') return;
+    applyTheme();
     applyThemeToCharts();
   });
 
@@ -35,15 +101,46 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // MARK: API helpers
   async function apiFetch(path) {
-    let baseUrl = CONFIG.baseUrl;
-    if (baseUrl.endsWith('/')) {
-      baseUrl = baseUrl.slice(0, -1);
-    }
-    const res = await fetch(`${baseUrl}${path}`, {
-      headers: { 'X-API-Key': CONFIG.apiKey }
+    const { baseUrl, apiKey } = readSettings();
+    const res = await fetch(`${normalizeBaseUrl(baseUrl)}${path}`, {
+      headers: { 'X-API-Key': apiKey }
     });
     if (!res.ok) throw new Error(`API error: ${res.status}`);
     return res.json();
+  }
+
+  function isConnectionConfigured() {
+    const { baseUrl, apiKey } = readSettings();
+    return baseUrl.trim() !== '' && apiKey !== '';
+  }
+
+  const CONNECTION_TIMEOUT_MS = 5000;
+
+  // Calls /health with the given values, which need not be saved yet.
+  // Resolves to { ok, message } and never throws.
+  async function testConnection(baseUrl, apiKey) {
+    if (normalizeBaseUrl(baseUrl) === '') return { ok: false, message: 'Enter a base URL first.' };
+    if (apiKey === '') return { ok: false, message: 'Enter an API key first.' };
+
+    let res;
+    try {
+      res = await fetch(`${normalizeBaseUrl(baseUrl)}/health`, {
+        headers: { 'X-API-Key': apiKey },
+        signal: AbortSignal.timeout(CONNECTION_TIMEOUT_MS),
+      });
+    } catch (err) {
+      if (err.name === 'TimeoutError') {
+        return { ok: false, message: `No response within ${CONNECTION_TIMEOUT_MS / 1000} seconds.` };
+      }
+      // fetch gives no details here: the URL may be wrong, the server down,
+      // or the request blocked by CORS
+      return { ok: false, message: 'Server not reachable. Check the URL and the API\'s CORS settings.' };
+    }
+
+    if (res.ok) return { ok: true, message: 'Connected.' };
+    if (res.status === 401 || res.status === 403) return { ok: false, message: 'Invalid API key.' };
+    if (res.status === 404) return { ok: false, message: 'No Motiq API found at this URL.' };
+    return { ok: false, message: `Server responded with status ${res.status}.` };
   }
 
   function setValue(id, value) {
@@ -91,14 +188,27 @@ document.addEventListener('DOMContentLoaded', () => {
       .getPropertyValue('--border').trim();
   }
 
-  // Bar charts read their grid and tick colors from CSS variables when they
-  // are created, so they are tracked here and recolored when the theme changes.
-  const themedCharts = [];
+  // Every chart, keyed by its canvas id. A refresh draws the charts again,
+  // and Chart.js only allows one chart per canvas, so the old one is
+  // destroyed first. Only the first load animates.
+  const charts = new Map();
+  let animateCharts = true;
 
+  function createChart(canvas, config) {
+    charts.get(canvas.id)?.destroy();
+    if (!animateCharts) config.options.animation = false;
+    const chart = new Chart(canvas.getContext('2d'), config);
+    charts.set(canvas.id, chart);
+    return chart;
+  }
+
+  // Bar charts read their grid and tick colors from CSS variables when they
+  // are created, so they are recolored when the theme changes.
   function applyThemeToCharts() {
     const text = getTextColor();
     const grid = getGridColor();
-    for (const chart of themedCharts) {
+    for (const chart of charts.values()) {
+      if (chart.config.type !== 'bar') continue;
       chart.options.scales.x.grid.color = grid;
       chart.options.scales.x.ticks.color = text;
       chart.options.scales.y.ticks.color = text;
@@ -118,13 +228,22 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // Marks a scrolling legend with .has-more while entries are hidden below,
   // which fades out its bottom edge as a hint to scroll.
+  // Called again on every refresh, so listeners are only added once.
+  const watchedLegends = new WeakMap();
+
   function watchLegendOverflow(legend) {
+    const existing = watchedLegends.get(legend);
+    if (existing) {
+      existing();
+      return;
+    }
     const update = () => {
       const hiddenBelow = legend.scrollHeight - legend.scrollTop - legend.clientHeight;
       legend.classList.toggle('has-more', hiddenBelow > 1);
     };
     legend.addEventListener('scroll', update, { passive: true });
     new ResizeObserver(update).observe(legend);
+    watchedLegends.set(legend, update);
     update();
   }
 
@@ -138,7 +257,6 @@ document.addEventListener('DOMContentLoaded', () => {
     // forces it smaller breaks hit detection, so hover tooltips never show.
     canvas.width = DONUT_SIZE;
     canvas.height = DONUT_SIZE;
-    const ctx = canvas.getContext('2d');
 
     const legend = document.getElementById(legendId);
     if (legend) {
@@ -156,7 +274,7 @@ document.addEventListener('DOMContentLoaded', () => {
       watchLegendOverflow(legend);
     }
 
-    return new Chart(ctx, {
+    return createChart(canvas, {
       type: 'doughnut',
       data: {
         labels,
@@ -196,8 +314,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const wrap = canvas?.closest('.chart-wrap');
     if (wrap) wrap.style.height = `${totalHeight}px`;
 
-    const ctx = canvas.getContext('2d');
-    const chart = new Chart(ctx, {
+    return createChart(canvas, {
       type: 'bar',
       data: {
         labels,
@@ -242,12 +359,22 @@ document.addEventListener('DOMContentLoaded', () => {
         }
       }
     });
-    themedCharts.push(chart);
-    return chart;
   }
 
   // MARK: Load data
-  async function loadOverview() {
+  let loadInFlight = null;
+  let lastLoadedAt = 0;
+
+  // Overlapping calls (a refresh tick while a load runs) share one load
+  function loadOverview() {
+    loadInFlight ??= fetchAndRenderOverview().finally(() => {
+      loadInFlight = null;
+    });
+    return loadInFlight;
+  }
+
+  async function fetchAndRenderOverview() {
+    if (!isConnectionConfigured()) return;
     try {
       const [users, sessions, nvr7, nvr30, devices, environment] = await Promise.all([
         apiFetch('/analytics/users/active'),
@@ -340,10 +467,150 @@ document.addEventListener('DOMContentLoaded', () => {
       );
       renderBarChart('chart-accessibility', accSorted.labels, accSorted.values, accSorted.absolutes);
 
+      lastLoadedAt = Date.now();
+      animateCharts = false;
     } catch (err) {
       console.error('Failed to load overview data:', err);
     }
   }
 
-  loadOverview();
+  // MARK: Auto-refresh
+  // Refreshes are skipped while the tab is hidden. A refresh missed that
+  // way runs as soon as the tab is visible again.
+  let refreshTimer = null;
+
+  function refreshIntervalMs() {
+    return readSettings().refreshSeconds * 1000;
+  }
+
+  function scheduleRefresh() {
+    clearInterval(refreshTimer);
+    refreshTimer = null;
+    const interval = refreshIntervalMs();
+    if (interval === 0) return;
+    refreshTimer = setInterval(() => {
+      if (!document.hidden) loadOverview();
+    }, interval);
+  }
+
+  document.addEventListener('visibilitychange', () => {
+    const interval = refreshIntervalMs();
+    if (document.hidden || interval === 0 || lastLoadedAt === 0) return;
+    if (Date.now() - lastLoadedAt >= interval) loadOverview();
+  });
+
+  // MARK: Settings dialog
+  const settingsDialog = document.getElementById('settings-dialog');
+  const settingsForm = document.getElementById('settings-form');
+  const baseUrlInput = document.getElementById('settings-base-url');
+  const apiKeyInput = document.getElementById('settings-api-key');
+  const keyVisibilityButton = document.getElementById('settings-key-visibility');
+  const testButton = document.getElementById('settings-test');
+  const testStatus = document.getElementById('settings-test-status');
+  const refreshSelect = document.getElementById('settings-refresh');
+
+  // Each test gets a number, so a slow answer to an older test is ignored
+  let testRun = 0;
+
+  function showStatus(message, state = null) {
+    testStatus.textContent = message;
+    testStatus.classList.toggle('is-ok', state === 'ok');
+    testStatus.classList.toggle('is-error', state === 'error');
+  }
+
+  function setKeyVisible(visible) {
+    apiKeyInput.type = visible ? 'text' : 'password';
+    keyVisibilityButton.textContent = visible ? 'Hide' : 'Show';
+  }
+
+  function fillSettingsForm(settings) {
+    baseUrlInput.value = settings.baseUrl;
+    apiKeyInput.value = settings.apiKey;
+    settingsForm.elements.theme.value = settings.theme;
+    const refresh = String(settings.refreshSeconds);
+    const known = [...refreshSelect.options].some(o => o.value === refresh);
+    refreshSelect.value = known ? refresh : String(defaultSettings().refreshSeconds);
+    testRun++;
+    showStatus('');
+  }
+
+  function openSettings(message = '') {
+    fillSettingsForm(readSettings());
+    setKeyVisible(false);
+    settingsDialog.showModal();
+    showStatus(message);
+  }
+
+  document.getElementById('settings-open').addEventListener('click', () => openSettings());
+  document.getElementById('settings-cancel').addEventListener('click', () => settingsDialog.close());
+
+  document.getElementById('settings-reset').addEventListener('click', () => {
+    fillSettingsForm(defaultSettings());
+    showStatus('Defaults filled in. Save to apply them.');
+  });
+
+  keyVisibilityButton.addEventListener('click', () => {
+    setKeyVisible(apiKeyInput.type === 'password');
+  });
+
+  // A test result no longer applies once the values it tested change
+  for (const input of [baseUrlInput, apiKeyInput]) {
+    input.addEventListener('input', () => {
+      testRun++;
+      showStatus('');
+    });
+  }
+
+  testButton.addEventListener('click', async () => {
+    const run = ++testRun;
+    testButton.disabled = true;
+    showStatus('Testing…');
+    const result = await testConnection(baseUrlInput.value, apiKeyInput.value.trim());
+    testButton.disabled = false;
+    if (run !== testRun) return;
+    showStatus(result.message, result.ok ? 'ok' : 'error');
+  });
+
+  settingsForm.addEventListener('submit', (event) => {
+    event.preventDefault();
+
+    const baseUrl = normalizeBaseUrl(baseUrlInput.value);
+    if (baseUrl !== '' && !/^https?:\/\/\S+$/i.test(baseUrl)) {
+      showStatus('The base URL must start with http:// or https://.', 'error');
+      baseUrlInput.focus();
+      return;
+    }
+
+    const previous = readSettings();
+    const next = {
+      baseUrl,
+      apiKey: apiKeyInput.value.trim(),
+      theme: settingsForm.elements.theme.value,
+      refreshSeconds: Number(refreshSelect.value),
+    };
+    // Keep config.js as the source while its value is unchanged, so later
+    // edits to config.js still apply
+    const defaults = defaultSettings();
+    if (next.baseUrl === normalizeBaseUrl(defaults.baseUrl)) next.baseUrl = defaults.baseUrl;
+
+    writeSettings(next);
+    settingsDialog.close();
+
+    applyTheme();
+    applyThemeToCharts();
+    scheduleRefresh();
+
+    const connectionChanged =
+      normalizeBaseUrl(previous.baseUrl) !== normalizeBaseUrl(next.baseUrl) ||
+      previous.apiKey !== next.apiKey;
+    if (connectionChanged) loadOverview();
+  });
+
+  // MARK: Start
+  if (isConnectionConfigured()) {
+    loadOverview();
+  } else {
+    openSettings('Enter the base URL and API key of your Motiq API.');
+  }
+  scheduleRefresh();
 });
