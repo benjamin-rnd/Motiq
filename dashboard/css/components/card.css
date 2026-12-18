@@ -1,0 +1,39 @@
+/* MARK: Card (<mq-card>)
+   The basic box of the dashboard. Rendered by js/components/card.js as:
+
+   <mq-card label="…">
+     <span class="card-label">…</span>
+     <div class="card-body">…the card's children…</div>
+   </mq-card>
+
+   The card is a column, so in a grid row that stretches its cards, the
+   body grows into the extra height (scrolling donut legends use that). */
+mq-card {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
+}
+
+.card-label {
+  display: block;
+  margin-bottom: var(--space-2-5);
+  font-size: var(--text-md);
+  color: var(--text-secondary);
+}
+
+/* Children sit side by side */
+.card-body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  gap: var(--space-4);
+}
+
+/* Several values in one card get a little more room between them */
+.card-body:has(> mq-stat) {
+  gap: var(--space-5);
+}

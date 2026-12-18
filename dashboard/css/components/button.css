@@ -1,0 +1,59 @@
+/* MARK: Button */
+.btn {
+  height: var(--control-height);
+  padding: 0 var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--bg);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: var(--text-md);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background var(--duration-fast);
+}
+
+.btn:hover {
+  background: var(--active-bg);
+}
+
+.btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* Secondary action without a frame */
+.btn--ghost {
+  border-color: transparent;
+  color: var(--text-secondary);
+}
+
+/* The one main action of a dialog or form */
+.btn--primary {
+  border-color: var(--text-primary);
+  background: var(--text-primary);
+  color: var(--bg);
+  font-weight: var(--weight-medium);
+}
+
+.btn--primary:hover {
+  background: var(--text-primary);
+  opacity: 0.85;
+}
+
+/* MARK: Icon button */
+.icon-btn {
+  background: none;
+  border: none;
+  cursor: pointer;
+  padding: var(--space-1-5);
+  border-radius: var(--radius-md);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background var(--duration-fast);
+}
+
+.icon-btn:hover {
+  background: var(--active-bg);
+}

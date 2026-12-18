@@ -1,0 +1,28 @@
+/* MARK: Tooltip
+   Any element with a data-tooltip attribute and the .has-tooltip class
+   shows that text below itself on hover. */
+.has-tooltip {
+  position: relative;
+  cursor: default;
+}
+
+.has-tooltip::after {
+  content: attr(data-tooltip);
+  position: absolute;
+  left: 0;
+  top: calc(100% + var(--space-1-5));
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-md);
+  background: var(--text-primary);
+  color: var(--bg);
+  font-size: var(--text-xs);
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.12s;
+  z-index: 10;
+}
+
+.has-tooltip:hover::after {
+  opacity: 1;
+}

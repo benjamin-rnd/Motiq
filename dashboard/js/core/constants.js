@@ -1,0 +1,96 @@
+// App-wide constants. Anything that appears in more than one place, or that
+// someone might want to change, belongs here rather than in the code using it.
+// Visual values (colors, sizes, spacing) live in css/base/tokens.css instead.
+
+// MARK: App
+const APP = {
+  name:      'Motiq',
+  tagline:   'Self-hosted, privacy-friendly analytics for iOS apps',
+  copyright: '© 2026 Benjamin Arndt',
+};
+
+const LINKS = {
+  repository:  'https://github.com/benjamin-rnd/Motiq',
+  notices:     'https://github.com/benjamin-rnd/Motiq/blob/main/NOTICES',
+  reportIssue: 'https://github.com/benjamin-rnd/Motiq/issues/new?template=bug_report.md',
+  license:     'https://github.com/benjamin-rnd/Motiq/blob/main/LICENSE',
+};
+
+// MARK: Navigation
+// The sidebar entries, top to bottom. A page marks itself as active with
+// <mq-sidebar active="<id>">. Entries without href are shown disabled.
+const NAV_ITEMS = [
+  { id: 'overview', label: 'Overview',       icon: 'monitoring',    href: 'index.html' },
+  { id: 'events',   label: 'Event Explorer', icon: 'manage_search', href: 'events.html' },
+  { id: 'funnels',  label: 'Funnels',        icon: 'filter_alt' },
+  { id: 'users',    label: 'Users',          icon: 'group' },
+];
+
+// Folder of the SVG icons, used as `${ICON_DIR}/${name}.svg`
+const ICON_DIR = 'assets/icons';
+
+// MARK: API
+const ENDPOINTS = {
+  health:          '/health',
+  activeUsers:     '/analytics/users/active',
+  sessionsSummary: '/analytics/sessions/summary',
+  newVsReturning:  (days) => `/analytics/users/new-vs-returning?days=${days}`,
+  devices:         '/analytics/devices/breakdown',
+  environment:     '/analytics/environment/breakdown',
+};
+
+const CONNECTION_TIMEOUT_MS = 5000;
+
+// MARK: Time periods
+// Periods the analytics are shown for. `short` labels a value ("2.3 7d"),
+// `label` explains it in tooltips and captions.
+const PERIODS = {
+  '7d':  { days: 7,  short: '7d',  label: 'Last 7 days' },
+  '30d': { days: 30, short: '30d', label: 'Last 30 days' },
+};
+
+// MARK: Settings
+const STORAGE_KEYS = {
+  baseUrl:        'motiq-base-url',
+  apiKey:         'motiq-api-key',
+  theme:          'motiq-theme',
+  refreshSeconds: 'motiq-refresh-seconds',
+};
+
+// Theme choices in the settings dialog, keyed by their stored value
+const THEME_OPTIONS = {
+  light:  'Light',
+  dark:   'Dark',
+  system: 'System',
+};
+
+const REFRESH_OPTIONS = [
+  { seconds: 0,    label: 'Never' },
+  { seconds: 60,   label: 'Every minute' },
+  { seconds: 300,  label: 'Every 5 minutes' },
+  { seconds: 900,  label: 'Every 15 minutes' },
+  { seconds: 1800, label: 'Every 30 minutes' },
+];
+
+// Defaults for settings that config.js does not provide
+const DEFAULT_THEME = 'system';
+const DEFAULT_REFRESH_SECONDS = 300;
+
+// MARK: Events
+// Names of the custom events modules use to talk to each other
+// (see js/core/events.js). Each lists the detail it carries.
+const EVENTS = {
+  settingsChanged: 'motiq:settings-changed', // { previous, next }
+  themeChanged:    'motiq:theme-changed',    // { theme: 'light' | 'dark' }
+  openSettings:    'motiq:open-settings',    // { message? }
+  openAbout:       'motiq:open-about',       // none
+};
+
+// MARK: Display
+// Shown in place of a value that is missing or not loaded yet
+const PLACEHOLDER = '—';
+
+// Labels the API sends in lowercase that need a special spelling
+const LABEL_OVERRIDES = {
+  wifi: 'WiFi',
+};

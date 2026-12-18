@@ -1,0 +1,18 @@
+/* MARK: Overview: usage grid
+   Three columns of stat cards and a wide fourth column for the
+   New vs. Returning card. The first row hugs the stat cards. The tall
+   New vs. Returning card spans both rows, so its extra height goes into
+   the flexible second row instead of widening the gap between the stat
+   card rows. */
+.usage-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr 2fr;
+  grid-template-rows: auto 1fr;
+  gap: var(--gap);
+  align-items: start;
+}
+
+.usage-grid-side {
+  grid-column: 4;
+  grid-row: 1 / 3;
+}

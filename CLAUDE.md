@@ -31,6 +31,11 @@ SDK: the package imports UIKit, so it builds only for iOS. Use Xcode or `xcodebu
 
 Dashboard: open `index.html` directly from disk. Base URL and API key are entered in the settings dialog (gear icon) and kept in `localStorage`. As an optional default, copy `dashboard/config.js.example` to `dashboard/config.js` (gitignored) and set `apiKey`/`baseUrl`. A saved setting overrides `config.js`, and a setting saved with its default value is removed from `localStorage`, so `config.js` applies again. The dialog's connection test calls `GET /health`. The API's CORS config allows only origin `null` (a `file://` page) and only `GET` with the `X-API-Key` header, so serving the dashboard from an HTTP origin needs a CORS change.
 
+Dashboard code: `dashboard/README.md` describes the structure and how to add cards, pages and components. Key constraints:
+- **Classic scripts only:** pages opened from `file://` cannot load ES modules. Each JS file defines one global, and `index.html` sets the load order.
+- **Components:** pages are built from light-DOM custom elements (`mq-*`) that take data through `setData()`.
+- **Where values live:** visual values go in `css/base/tokens.css`. Repeated or configurable values go in `js/core/constants.js`.
+
 ## Architecture
 
 **Data flow:** the SDK queues events, then POSTs them as a batch to `/events/batch`. The API stores each event as a row in a single `events` table. The `/analytics/*` GET endpoints compute aggregates with raw SQL on every request. The dashboard calls those endpoints and renders charts.
