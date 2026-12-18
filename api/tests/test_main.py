@@ -1,6 +1,8 @@
 import json
 import os
 import time
+import tomllib
+from pathlib import Path
 
 import pytest
 
@@ -115,6 +117,20 @@ def test_post_add_event_batch_expired_timestamp(client: TestClient, db, event_ba
     assert response.status_code == 401
     assert response.json()["detail"] == "Expired timestamp"
     assert len(events) == 0
+
+def test_get_health(client: TestClient):
+    response = client.get("/health", headers={"X-API-Key": key})
+
+    with open(Path(__file__).parent.parent / "pyproject.toml", "rb") as f:
+        expected_version = tomllib.load(f)["project"]["version"]
+
+    assert response.status_code == 200
+    assert response.json() == {"status": "ok", "version": expected_version}
+
+def test_get_health_unauthorized(client: TestClient):
+    response = client.get("/health", headers={"X-API-Key": "wrong key"})
+
+    assert response.status_code == 401
 
 def test_analytics_unauthorized(client: TestClient):
     response = client.get("/analytics/users/active", headers={"X-API-Key": "wrong key"})

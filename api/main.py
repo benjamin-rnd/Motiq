@@ -1,4 +1,6 @@
+import tomllib
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import FastAPI, Request, Depends, HTTPException, status
 from fastapi.middleware.cors import CORSMiddleware
@@ -49,7 +51,9 @@ async def add_event_batch(request: Request, batch: EventBatch, db: Session = Dep
 # MARK: GET
 @app.get("/health", status_code=status.HTTP_200_OK)
 def check_health(key: str = Depends(verify_api_key)):
-    return {"status": "ok"}
+    with open(Path(__file__).parent / "pyproject.toml", "rb") as f:
+        VERSION = tomllib.load(f)["project"]["version"]
+    return {"status": "ok", "version": VERSION}
 
 @app.get("/analytics/users/active", status_code=status.HTTP_200_OK)
 def get_dau_mau(db: Session = Depends(get_readonly_db), key: str = Depends(verify_api_key)):
