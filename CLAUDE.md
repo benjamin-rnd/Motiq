@@ -1,0 +1,56 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Project overview
+
+Motiq is a self-hosted, privacy-friendly analytics system for iOS apps. There are three independent components in one repo, with no shared build:
+
+- `sdk/`: Swift package (iOS 16+, Swift 6 language mode) that apps embed to track events
+- `api/`: FastAPI + SQLite server that receives events and serves aggregated analytics
+- `dashboard/`: static HTML/CSS/vanilla JS page (Chart.js from CDN, no build step) that reads the analytics endpoints
+
+## Commands
+
+Bootstrap once with `config/setup.sh`. It points `core.hooksPath` at `config/hooks/` and runs `uv sync --locked` in `api/`. The `pre-push` hook runs the API tests, but only when `api/` differs from `origin/main`.
+
+API (run from `api/`; Python 3.14, managed with `uv`):
+
+```bash
+uv sync                                                   # install deps (incl. dev group)
+uv run uvicorn main:app --host 127.0.0.1 --port 8000      # run server
+uv run pytest tests/                                      # all tests (what CI runs, with --locked)
+uv run pytest tests/test_main.py::test_get_dau_mau_success  # single test
+uv run python seed_dev_db.py                              # WIPES database.db and fills it with sample data
+```
+
+- **Working directory matters:** the DB URL is the relative path `sqlite:///./database.db`, so the server and scripts must run from `api/`.
+- **Required env vars:** `API_KEY` and `API_SECRET` are loaded with `python-dotenv` (see `.env.example` at the repo root). Tests read them too, and CI injects them from GitHub secrets.
+
+SDK: the package imports UIKit, so it builds only for iOS. Use Xcode or `xcodebuild` with an iOS Simulator destination, not plain `swift build` on macOS. `sdk/Tests` holds only a placeholder test.
+
+Dashboard: copy `dashboard/config.js.example` to `dashboard/config.js` (gitignored) and set `apiKey`/`baseUrl`. Then open `index.html` directly from disk. The API's CORS config allows only origin `null` (a `file://` page) and only `GET` with the `X-API-Key` header, so serving the dashboard from an HTTP origin needs a CORS change.
+
+## Architecture
+
+**Data flow:** the SDK queues events, then POSTs them as a batch to `/events/batch`. The API stores each event as a row in a single `events` table. The `/analytics/*` GET endpoints compute aggregates with raw SQL on every request. The dashboard calls those endpoints and renders charts.
+
+**Two auth schemes:**
+- **Ingestion (`POST /events/batch`):** HMAC-SHA256 over `timestamp_bytes + raw_body`, keyed with `API_SECRET`, sent in the `X-Timestamp` and `X-Signature` headers. Timestamps older than 300s are rejected. The signature covers the exact raw bytes, so tests serialize with `separators=(',', ':')` to match what `TestClient` sends. The secret never goes over the wire.
+- **Reads (`GET /analytics/*`):** a static `X-API-Key` header compared to `API_KEY` (`auth.verify_api_key`).
+
+**Database (`api/database.py`):** there are two engines on the same SQLite file. `get_db` is read-write and is used for ingestion. `get_readonly_db` opens the file with the `mode=ro` URI and is meant for analytics GET endpoints. The schema is created in the FastAPI lifespan via `Base.metadata.create_all`. There are no migrations.
+
+**Event storage:** `properties` is stored as a JSON **string** (`json.dumps` in `crud.create_event`). Queries in `crud.py` use SQLite's `json_extract`/`json_each` and SQLite date functions (`datetime('now', ...)`) on ISO-8601 timestamp strings. Analytics depend on SDK-defined conventions:
+- **Breakdowns:** device, OS, color scheme, orientation, connectivity and accessibility come from the `app_launched` event's properties. The SDK sets these in `Motiq+Tracking.swift` `trackAppLaunch()`. Changing a property name requires changing both sides.
+- **Session duration:** computed per `session_id` as the time from `app_launched` to `app_backgrounded`.
+- **Users:** `user_id` is the device's IDFV, and "users" means distinct `user_id`.
+- **Cross-app mode:** `app_id` is set only when the SDK runs in `.crossApp(appId:)` mode.
+
+**SDK (`sdk/Sources/Motiq/`):** `Motiq` is a singleton `actor`, split into extensions by concern (API, Batching, Device, Persistence, Queue, Session, Tracking). The public `configure`/`track` are `nonisolated` and hop into the actor with `Task {}`. How the queue flushes:
+- **Triggers:** a flush happens at `batchSize` or after `flushIntervalSeconds`.
+- **Network and 5xx failures:** the batch is persisted to disk and retried after the next successful send.
+- **4xx failures:** the batch is dropped.
+- **`debugMode`:** the batch is dumped to the console instead of sent.
+
+**Tests (`api/conftest.py`):** these use a session-scoped SQLite file at `api/tests/mock.db`. `tests/seed.py` seeds it once per session; the seed deletes all events first and generates data relative to "now". Both `get_db` and `get_readonly_db` are overridden to use this session. `tests/seed.py` is also reused by `seed_dev_db.py` for local dev data.
