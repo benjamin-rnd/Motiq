@@ -400,8 +400,9 @@ a {
 
 .donut-wrap canvas {
   flex-shrink: 0;
-  width: 120px !important;
-  height: 120px !important;
+  /* Rendered at this size by renderDonut (DONUT_SIZE in app.js) */
+  width: 120px;
+  height: 120px;
 }
 
 .donut-legend {

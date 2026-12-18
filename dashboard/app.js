@@ -129,10 +129,16 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   // MARK: Generic donut chart
+  const DONUT_SIZE = 120; // px, matches .donut-wrap canvas in style.css
   // labels, pcts, abs are parallel arrays; colors picked from palette in order.
   function renderDonut(canvasId, legendId, labels, pcts, abs = []) {
     const colors = paletteColors(labels.length);
-    const ctx = document.getElementById(canvasId).getContext('2d');
+    const canvas = document.getElementById(canvasId);
+    // Render at the displayed size. Letting Chart.js size the canvas while CSS
+    // forces it smaller breaks hit detection, so hover tooltips never show.
+    canvas.width = DONUT_SIZE;
+    canvas.height = DONUT_SIZE;
+    const ctx = canvas.getContext('2d');
 
     const legend = document.getElementById(legendId);
     if (legend) {
@@ -162,10 +168,20 @@ document.addEventListener('DOMContentLoaded', () => {
         }]
       },
       options: {
+        responsive: false,
         cutout: '68%',
         plugins: {
           legend: { display: false },
-          tooltip: { enabled: false }
+          // Same content as the bar chart tooltips: name, then share and count
+          tooltip: {
+            callbacks: {
+              title: (items) => items[0].label,
+              label: (ctx) => {
+                const a = abs[ctx.dataIndex];
+                return a != null ? ` ${ctx.raw}% (${a})` : ` ${ctx.raw}%`;
+              }
+            }
+          }
         }
       }
     });
