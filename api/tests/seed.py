@@ -2,6 +2,9 @@ from datetime import datetime, timedelta, timezone
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
+MAIN_APP = "com.example.app"
+OTHER_APP = "com.example.other"
+
 def seed(db: Session) -> None:
     now = datetime.now(timezone.utc)
 
@@ -24,6 +27,7 @@ def seed(db: Session) -> None:
         connectivity: str,
         accessibility_features: list[str],
         extra_events: list[dict] | None = None,
+        app_id: str = MAIN_APP,
     ) -> list[dict]:
         launch_ts = ts(launch_delta)
         close_ts = ts(launch_delta + timedelta(minutes=duration_minutes))
@@ -44,6 +48,8 @@ def seed(db: Session) -> None:
         events.append(
             {"event_name": "app_backgrounded", "user_id": user_id, "session_id": session_id, "timestamp": close_ts, "properties": {}}
         )
+        for event in events:
+            event["app_id"] = app_id
         return events
 
     all_events: list[dict] = []
@@ -268,6 +274,23 @@ def seed(db: Session) -> None:
         "iPhone 13", "18.1", "dark", "portrait", "cellular", ["bold_text"],
     )
 
+    # MARK: Other app
+    # User 21: 0A1B... iPad Pro, light, wifi, today
+    all_events += session_events(
+        "0A1B2C3D-4E5F-6789-ABCD-0000000000A1", "0B1C2D3E-4F5A-6789-BCDE-0000000000A1",
+        ago(hours=1), 15,
+        "iPad Pro", "18.4", "light", "landscape", "wifi", [],
+        app_id=OTHER_APP,
+    )
+
+    # User 01 again, 3 days ago
+    all_events += session_events(
+        "3F2A1B4C-D5E6-7890-ABCD-EF1234567890", "0C1D2E3F-4A5B-6789-CDEF-0000000000A2",
+        ago(days=3), 4,
+        "iPhone 15 Pro", "18.3", "dark", "portrait", "wifi", [],
+        app_id=OTHER_APP,
+    )
+
     # MARK: clear table and refill it
     db.execute(text("DELETE FROM events"))
 
@@ -275,13 +298,14 @@ def seed(db: Session) -> None:
         import json
         db.execute(
             text("""
-                INSERT INTO events (event_name, user_id, session_id, timestamp, properties)
-                VALUES (:event_name, :user_id, :session_id, :timestamp, :properties)
+                INSERT INTO events (event_name, user_id, session_id, app_id, timestamp, properties)
+                VALUES (:event_name, :user_id, :session_id, :app_id, :timestamp, :properties)
             """),
             {
                 "event_name": event["event_name"],
                 "user_id": event["user_id"],
                 "session_id": event["session_id"],
+                "app_id": event["app_id"],
                 "timestamp": event["timestamp"],
                 "properties": json.dumps(event["properties"]),
             }

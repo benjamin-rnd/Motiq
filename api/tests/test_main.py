@@ -12,6 +12,7 @@ from sqlalchemy import text
 
 from auth import generate_hmac_signature
 from orm_models import Event
+from tests.seed import MAIN_APP, OTHER_APP
 
 load_dotenv()
 key = os.getenv("API_KEY") or ""
@@ -139,15 +140,15 @@ def test_analytics_unauthorized(client: TestClient):
     assert response.json()["detail"] == "Invalid API Key"
 
 def test_get_dau_mau_success(client: TestClient):
-    response = client.get("/analytics/users/active", headers={"X-API-Key": key})
+    response = client.get(f"/analytics/users/active?app_id={MAIN_APP}", headers={"X-API-Key": key})
 
     assert response.status_code == 200
     assert response.json()["dau"] == 7
     assert response.json()["mau"] == 20
 
 def test_get_new_vs_returning_users(client: TestClient):
-    response_last7d = client.get("/analytics/users/new-vs-returning?days=7", headers={"X-API-Key": key})
-    response_last30d = client.get("analytics/users/new-vs-returning?days=30", headers={"X-API-Key": key})
+    response_last7d = client.get(f"/analytics/users/new-vs-returning?days=7&app_id={MAIN_APP}", headers={"X-API-Key": key})
+    response_last30d = client.get(f"/analytics/users/new-vs-returning?days=30&app_id={MAIN_APP}", headers={"X-API-Key": key})
 
     assert response_last7d.status_code == 200
     assert response_last7d.json()["absolute"] == { "new_users": 5, "returning_users": 9 }
@@ -157,14 +158,14 @@ def test_get_new_vs_returning_users(client: TestClient):
     assert response_last30d.json()["percentage"] == { "new_users": 100.0, "returning_users": 0.0 }
 
 def test_get_session_summary(client: TestClient):
-    response = client.get("/analytics/sessions/summary", headers={"X-API-Key": key})
+    response = client.get(f"/analytics/sessions/summary?app_id={MAIN_APP}", headers={"X-API-Key": key})
 
     assert response.status_code == 200
     assert response.json() == { "sessions_today": 9, "avg_sessions_last_7d": 2.3,
         "avg_sessions_last_30d": 1.0, "avg_duration_per_session_30d": 412.3 }
 
 def test_get_device_breakdown(client: TestClient):
-    response = client.get("/analytics/devices/breakdown", headers={"X-API-Key": key})
+    response = client.get(f"/analytics/devices/breakdown?app_id={MAIN_APP}", headers={"X-API-Key": key})
 
     assert response.status_code == 200
     assert response.json()["absolute"] == {
@@ -187,7 +188,7 @@ def test_get_device_breakdown(client: TestClient):
     }
 
 def test_get_environment_breakdown(client: TestClient):
-    response = client.get("/analytics/environment/breakdown", headers={"X-API-Key": key})
+    response = client.get(f"/analytics/environment/breakdown?app_id={MAIN_APP}", headers={"X-API-Key": key})
 
     assert response.status_code == 200
     assert response.json()["os_version"]["absolute"] == { "18.1": 5, "18.2": 5, "18.3": 7, "18.4": 3 }
@@ -206,3 +207,60 @@ def test_get_environment_breakdown(client: TestClient):
     assert response.json()["accessibility_features"]["percentage"] == {
         "bold_text": 25.0, "larger_text": 41.7, "reduce_motion": 25.0, "voiceover": 8.3
     }
+
+def test_get_apps(client: TestClient):
+    response = client.get("/analytics/apps", headers={"X-API-Key": key})
+
+    assert response.status_code == 200
+    assert response.json() == {"apps": [MAIN_APP, OTHER_APP]}
+
+def test_get_apps_ignores_events_without_app_id(client: TestClient, db):
+    test_placeholder = "apps_test_without_app_id"
+    db.add(Event(event_name="app_launched", user_id=test_placeholder, session_id=test_placeholder,
+        app_id=None, timestamp="2026-06-20T01:30:00Z", properties="{}"))
+    db.commit()
+
+    response = client.get("/analytics/apps", headers={"X-API-Key": key})
+
+    # teardown
+    db.execute(text(f"DELETE FROM events WHERE user_id = '{test_placeholder}'"))
+    db.commit()
+
+    assert response.status_code == 200
+    assert response.json() == {"apps": [MAIN_APP, OTHER_APP]}
+
+def test_get_apps_unauthorized(client: TestClient):
+    response = client.get("/analytics/apps", headers={"X-API-Key": "wrong key"})
+
+    assert response.status_code == 401
+
+def test_get_dau_mau_other_app(client: TestClient):
+    response = client.get(f"/analytics/users/active?app_id={OTHER_APP}", headers={"X-API-Key": key})
+
+    assert response.status_code == 200
+    assert response.json() == {"dau": 1, "mau": 2}
+
+def test_get_dau_mau_all_apps(client: TestClient):
+    # User 01 uses both apps, but counts once
+    response = client.get("/analytics/users/active", headers={"X-API-Key": key})
+
+    assert response.status_code == 200
+    assert response.json() == {"dau": 8, "mau": 21}
+
+def test_get_device_breakdown_other_app(client: TestClient):
+    response = client.get(f"/analytics/devices/breakdown?app_id={OTHER_APP}", headers={"X-API-Key": key})
+
+    assert response.status_code == 200
+    assert response.json()["absolute"] == {"iPad Pro": 1, "iPhone 15 Pro": 1}
+
+def test_get_analytics_unknown_app(client: TestClient):
+    response = client.get("/analytics/sessions/summary?app_id=com.example.unknown", headers={"X-API-Key": key})
+
+    assert response.status_code == 200
+    assert response.json() == { "sessions_today": 0, "avg_sessions_last_7d": 0.0,
+        "avg_sessions_last_30d": 0.0, "avg_duration_per_session_30d": 0.0 }
+
+def test_get_analytics_empty_app_id(client: TestClient):
+    response = client.get("/analytics/users/active?app_id=", headers={"X-API-Key": key})
+
+    assert response.status_code == 422
