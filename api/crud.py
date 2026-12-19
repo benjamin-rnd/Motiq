@@ -44,25 +44,29 @@ def get_all_app_ids(db: Session) -> list[str]:
 def get_number_of_events_by_name(db: Session, event_name: str) -> int:
     return len(db.query(EventModel).where(EventModel.event_name == event_name).all())
 
-def get_daily_active_users(db: Session) -> int:
+def get_daily_active_users(db: Session, app_id: str | None = None) -> int:
     return db.execute(
-        text("""
+        text(f"""
             SELECT count(DISTINCT user_id)
             FROM events
             WHERE date(timestamp) = DATE('now')
-        """)
+            AND {APP_FILTER}
+        """),
+        {"app_id": app_id}
     ).scalar() or 0
 
-def get_monthly_active_users(db: Session) -> int:
+def get_monthly_active_users(db: Session, app_id: str | None = None) -> int:
     return db.execute(
-        text("""
+        text(f"""
             SELECT count(DISTINCT user_id)
             FROM events
             WHERE timestamp >= datetime('now', '-30 days')
-        """)
+            AND {APP_FILTER}
+        """),
+        {"app_id": app_id}
     ).scalar() or 0
 
-def get_new_vs_returning_users(db: Session, number_of_days: int) -> dict[str, dict[str, int | float]]:
+def get_new_vs_returning_users(db: Session, number_of_days: int, app_id: str | None = None) -> dict[str, dict[str, int | float]]:
     row = db.execute(
         text(f"""
             SELECT
@@ -71,14 +75,17 @@ def get_new_vs_returning_users(db: Session, number_of_days: int) -> dict[str, di
             FROM (
                 SELECT user_id, min(timestamp) as first_seen
                 FROM events
+                WHERE {APP_FILTER}
                 GROUP BY user_id
             )
             WHERE user_id IN (
                 SELECT DISTINCT user_id
                 FROM events
                 WHERE timestamp >= datetime('now', '-{number_of_days} days')
+                AND {APP_FILTER}
             )
-        """)
+        """),
+        {"app_id": app_id}
     ).fetchone()
 
     if row is None:
@@ -98,7 +105,7 @@ def get_new_vs_returning_users(db: Session, number_of_days: int) -> dict[str, di
     return {"absolute": absolute,
             "percentage": percentages}
 
-def get_avg_duration_per_session(db: Session, number_of_days: int) -> float:
+def get_avg_duration_per_session(db: Session, number_of_days: int, app_id: str | None = None) -> float:
     return db.execute(
         text(f"""
             SELECT round(avg(duration_seconds), 1) AS avg_duration_seconds
@@ -110,34 +117,40 @@ def get_avg_duration_per_session(db: Session, number_of_days: int) -> float:
                 FROM events
                 WHERE event_name IN ("app_launched", "app_backgrounded")
                 AND timestamp >= datetime('now', '-{number_of_days} days')
+                AND {APP_FILTER}
                 GROUP BY session_id
                 HAVING
                     MIN(CASE WHEN event_name = "app_launched" THEN timestamp END) IS NOT NULL AND
                     MAX(CASE WHEN event_name = "app_backgrounded" THEN timestamp END) IS NOT NULL
             )
             WHERE duration_seconds > 0;
-        """)
+        """),
+        {"app_id": app_id}
     ).scalar() or 0.0
 
-def get_avg_sessions(db: Session, number_of_days: int) -> float:
+def get_avg_sessions(db: Session, number_of_days: int, app_id: str | None = None) -> float:
     return db.execute(
         text(f"""
             SELECT round(count(DISTINCT session_id) / {number_of_days}.0, 1)
             FROM events
             WHERE timestamp >= datetime('now', '-{number_of_days} days')
-        """)
+            AND {APP_FILTER}
+        """),
+        {"app_id": app_id}
     ).scalar() or 0.0
 
-def get_sessions_today(db: Session) -> int:
+def get_sessions_today(db: Session, app_id: str | None = None) -> int:
     return db.execute(
-        text("""
+        text(f"""
             SELECT count(DISTINCT session_id)
             FROM events
             WHERE date(timestamp) = date('now')
-        """)
+            AND {APP_FILTER}
+        """),
+        {"app_id": app_id}
     ).scalar() or 0
 
-def get_property_breakdown(db: Session, property_name: str) -> dict[str, dict[str, int | float]]:
+def get_property_breakdown(db: Session, property_name: str, app_id: str | None = None) -> dict[str, dict[str, int | float]]:
     rows = db.execute(
         text(f"""
             SELECT {property_name}, count(*) AS total
@@ -145,9 +158,11 @@ def get_property_breakdown(db: Session, property_name: str) -> dict[str, dict[st
                 SELECT DISTINCT user_id, json_extract(properties, "$.{property_name}") AS {property_name}
                 FROM events
                 WHERE event_name = "app_launched"
+                AND {APP_FILTER}
             )
             GROUP BY {property_name}
-        """)
+        """),
+        {"app_id": app_id}
     ).all()
 
     absolute: dict[str, int | float] = {getattr(row, property_name): row.total for row in rows}
@@ -161,14 +176,16 @@ def get_property_breakdown(db: Session, property_name: str) -> dict[str, dict[st
     return {"absolute": absolute,
             "percentage": percentages}
 
-def get_accessbility_features(db: Session) -> dict[str, dict[str, int | float]]:
+def get_accessbility_features(db: Session, app_id: str | None = None) -> dict[str, dict[str, int | float]]:
     rows = db.execute(
-        text("""
+        text(f"""
             SELECT value AS accessibility_features, count(DISTINCT user_id) AS total
             FROM events, json_each(json_extract(properties, "$.accessibility_features"))
             WHERE event_name = "app_launched"
+            AND {APP_FILTER}
             GROUP BY value
-        """)
+        """),
+        {"app_id": app_id}
     ).all()
     
     absolute: dict[str, int | float] = {row.accessibility_features: row.total for row in rows}
