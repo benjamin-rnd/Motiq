@@ -1,8 +1,9 @@
 import tomllib
 from contextlib import asynccontextmanager
 from pathlib import Path
+from typing import Annotated
 
-from fastapi import FastAPI, Request, Depends, HTTPException, status
+from fastapi import FastAPI, Request, Depends, HTTPException, Query, status
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.orm import Session
 
@@ -54,6 +55,12 @@ def check_health(key: str = Depends(verify_api_key)):
     with open(Path(__file__).parent / "pyproject.toml", "rb") as f:
         VERSION = tomllib.load(f)["project"]["version"]
     return {"status": "ok", "version": VERSION}
+
+AppId = Annotated[str | None, Query(min_length=1, description="Only count events of this app")]
+
+@app.get("/analytics/apps", status_code=status.HTTP_200_OK)
+def get_apps(db: Session = Depends(get_readonly_db), key: str = Depends(verify_api_key)):
+    return {"apps": crud.get_all_app_ids(db)}
 
 @app.get("/analytics/users/active", status_code=status.HTTP_200_OK)
 def get_dau_mau(db: Session = Depends(get_readonly_db), key: str = Depends(verify_api_key)):

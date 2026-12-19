@@ -28,6 +28,19 @@ def create_event(db: Session, event_batch: EventBatch):
     # return db_events
 
 # MARK: Read
+APP_FILTER = "(:app_id IS NULL OR app_id = :app_id)"
+
+def get_all_app_ids(db: Session) -> list[str]:
+    rows = db.execute(
+        text("""
+            SELECT DISTINCT app_id
+            FROM events
+            WHERE app_id IS NOT NULL
+            ORDER BY app_id
+        """)
+    ).scalars().all()
+    return list(rows)
+
 def get_number_of_events_by_name(db: Session, event_name: str) -> int:
     return len(db.query(EventModel).where(EventModel.event_name == event_name).all())
 
