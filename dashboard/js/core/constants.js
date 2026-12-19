@@ -30,8 +30,11 @@ const NAV_ITEMS = [
 const ICON_DIR = 'assets/icons';
 
 // MARK: API
+// Api.get adds the selected app (?app_id=…) to every analytics endpoint,
+// so the paths here stay free of it
 const ENDPOINTS = {
   health:          '/health',
+  apps:            '/analytics/apps',
   activeUsers:     '/analytics/users/active',
   sessionsSummary: '/analytics/sessions/summary',
   newVsReturning:  (days) => `/analytics/users/new-vs-returning?days=${days}`,
@@ -40,6 +43,12 @@ const ENDPOINTS = {
 };
 
 const CONNECTION_TIMEOUT_MS = 5000;
+
+// MARK: Apps
+// The app switcher in the topbar. Choosing "all apps" sends no app_id, which
+// also covers events from apps that do not use cross-app mode.
+const ALL_APPS_LABEL = 'All apps';
+const APP_TITLE_SEPARATOR = ' - ';
 
 // MARK: Time periods
 // Periods the analytics are shown for. `short` labels a value ("2.3 7d"),
@@ -56,6 +65,10 @@ const STORAGE_KEYS = {
   theme:          'motiq-theme',
   refreshSeconds: 'motiq-refresh-seconds',
 };
+
+// The app chosen in the app switcher. Not part of STORAGE_KEYS, which holds
+// only what the settings dialog saves (Settings.write writes every key there).
+const SELECTED_APP_STORAGE_KEY = 'motiq-selected-app';
 
 // Theme choices in the settings dialog, keyed by their stored value
 const THEME_OPTIONS = {
@@ -84,6 +97,8 @@ const EVENTS = {
   themeChanged:    'motiq:theme-changed',    // { theme: 'light' | 'dark' }
   openSettings:    'motiq:open-settings',    // { message? }
   openAbout:       'motiq:open-about',       // none
+  appsChanged:     'motiq:apps-changed',     // { apps, selected }
+  appSelected:     'motiq:app-selected',     // { appId } (null: all apps)
 };
 
 // MARK: Display

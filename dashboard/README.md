@@ -40,6 +40,9 @@ Pages opened from `file://` cannot load ES modules, so every file is a classic `
 | `<mq-stat>` | `period` (key of `PERIODS`) | formatted text |
 | `<mq-donut-chart>` | `period`, `legend="scroll"` | series |
 | `<mq-bar-chart>` | none | series |
+| `<mq-app-switcher>` | none | none (reads `Apps`) |
+
+A **menu** (`css/components/menu.css`) is a small pull-down list opened as a popover, like the app switcher's. It has no component of its own: see the markup at the top of the stylesheet.
 
 A **series** is `{ labels, values, absolutes }`, three parallel arrays of labels, percentages and counts. `Charts.series(breakdown, { keys, label, sort })` builds one from an API breakdown.
 
@@ -63,5 +66,7 @@ Dom.setData('stat-crashes', Format.number(data.crashes_today));
 4. Put any page-only styles in `css/pages/events.css` and import them in `css/main.css`.
 
 **Add a component:** subclass `Component` in `js/components/`, implement `render()` (and `setData()` if it shows data), call `YourComponent.define('mq-your-name')`, add its styles to `css/components/` and `css/main.css`, and add its script to the pages.
+
+**Apps:** `Apps` (`js/core/apps.js`) holds the apps the API knows and the one chosen in the app switcher (`null` means all apps). `Api.get` adds the choice as `?app_id=…` to every request, so pages need nothing for it; pass `{ forSelectedApp: false }` for a request that must cover all apps. `Page` refreshes the list before every load and reloads when the choice changes.
 
 **React to changes elsewhere:** modules talk through `Events` (see `EVENTS` in `constants.js`), e.g. `Events.on(EVENTS.themeChanged, …)`.

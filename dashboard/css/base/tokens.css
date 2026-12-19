@@ -20,6 +20,9 @@
   --success: #3a9d6a;
   --danger: #d64545;
   --shadow-overlay: 0 12px 40px rgba(0, 0, 0, 0.18);
+  --shadow-menu: 0 8px 28px rgba(0, 0, 0, 0.14);
+  /* Translucent, like the pull-down menus on iOS (blurred behind) */
+  --bg-menu: color-mix(in srgb, var(--bg) 82%, transparent);
   --backdrop: rgba(0, 0, 0, 0.35);
 
   /* Chart palette. Charts use the colors in order: a chart with two
@@ -69,8 +72,13 @@
   --topbar-height: 48px;
   --control-height: 32px;
   --icon-size: 20px;
+  --icon-size-sm: 16px;
   --donut-size: 120px;
   --dialog-width: 440px;
+  --menu-min-width: 220px;
+  --menu-max-height: 320px;
+  --menu-offset: 6px;   /* gap between a menu and what opened it */
+  --menu-blur: 20px;
 
   /* Motion */
   --duration-fast: 0.15s;
@@ -85,4 +93,5 @@
   --active-bg: #2a2a2a;
   --text-primary: #f0f0f0;
   --text-secondary: #888888;
+  --shadow-menu: 0 8px 28px rgba(0, 0, 0, 0.5);
 }

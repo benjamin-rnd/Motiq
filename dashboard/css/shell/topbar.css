@@ -28,3 +28,46 @@ mq-topbar {
   font-weight: var(--weight-medium);
   color: var(--text-secondary);
 }
+
+/* MARK: App switcher (<mq-app-switcher>) */
+mq-app-switcher {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.app-switcher-trigger {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  min-width: 0;
+  margin-left: calc(-1 * var(--space-2));
+  padding: var(--space-1) var(--space-2);
+  border: none;
+  border-radius: var(--radius-md);
+  background: none;
+  font: inherit;
+  cursor: pointer;
+  transition: background var(--duration-fast);
+}
+
+.app-switcher-trigger:hover,
+.app-switcher-trigger[aria-expanded="true"] {
+  background: var(--active-bg);
+}
+
+.app-switcher-trigger:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.app-switcher-trigger .app-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.app-switcher-trigger .icon {
+  width: var(--icon-size-sm);
+  height: var(--icon-size-sm);
+}

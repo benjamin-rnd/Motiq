@@ -1,9 +1,15 @@
 // Requests to the Motiq API. Paths are defined in ENDPOINTS (constants.js).
 const Api = (() => {
   // GETs a path with the saved connection settings. Throws on any failure.
-  async function get(path) {
+  // Adds the app selected in the app switcher as ?app_id=… unless
+  // forSelectedApp is false (nothing is added while all apps are selected).
+  async function get(path, { forSelectedApp = true } = {}) {
     const { baseUrl, apiKey } = Settings.read();
-    const res = await fetch(`${Settings.normalizeBaseUrl(baseUrl)}${path}`, {
+    const url = new URL(`${Settings.normalizeBaseUrl(baseUrl)}${path}`);
+    const appId = forSelectedApp ? Apps.selected() : null;
+    if (appId !== null) url.searchParams.set('app_id', appId);
+
+    const res = await fetch(url, {
       headers: { 'X-API-Key': apiKey },
     });
     if (!res.ok) throw new Error(`API error: ${res.status}`);

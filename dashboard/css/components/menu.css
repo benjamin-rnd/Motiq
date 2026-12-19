@@ -1,0 +1,106 @@
+/* MARK: Menu
+   A small pull-down menu, opened as a popover by a button. The opener
+   positions it (it sets top and left); entries are buttons with a check
+   mark in front that shows only on the checked one:
+
+   <div class="menu" popover role="menu">
+     <button class="menu-item" role="menuitemradio" aria-checked="true">
+       <img class="icon" …check…> <span class="menu-item-label">…</span>
+     </button>
+     <div class="menu-separator" role="separator"></div>
+     …
+   </div> */
+.menu {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  min-width: var(--menu-min-width);
+  max-height: var(--menu-max-height);
+  overflow-y: auto;
+  padding: var(--space-1);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg-menu);
+  backdrop-filter: blur(var(--menu-blur));
+  -webkit-backdrop-filter: blur(var(--menu-blur));
+  color: var(--text-primary);
+  font-family: var(--font);
+  box-shadow: var(--shadow-menu);
+
+  /* Grows out of its opener's corner, and fades out when closing */
+  transform-origin: top left;
+  opacity: 0;
+  transform: scale(0.95);
+  transition:
+    opacity var(--duration-fast) ease-out,
+    transform var(--duration-fast) ease-out,
+    overlay var(--duration-fast) allow-discrete,
+    display var(--duration-fast) allow-discrete;
+}
+
+.menu:popover-open {
+  opacity: 1;
+  transform: none;
+}
+
+@starting-style {
+  .menu:popover-open {
+    opacity: 0;
+    transform: scale(0.95);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .menu,
+  .menu:popover-open {
+    transform: none;
+  }
+}
+
+.menu-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  padding: var(--space-1-5) var(--space-2);
+  border: none;
+  border-radius: var(--radius-md);
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: var(--text-md);
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.menu-item:hover,
+.menu-item:focus-visible {
+  background: var(--active-bg);
+  outline: none;
+}
+
+.menu-item .icon {
+  width: var(--icon-size-sm);
+  height: var(--icon-size-sm);
+  visibility: hidden;
+}
+
+.menu-item[aria-checked="true"] .icon {
+  visibility: visible;
+}
+
+.menu-item[aria-checked="true"] {
+  font-weight: var(--weight-medium);
+}
+
+.menu-item-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.menu-separator {
+  height: 1px;
+  margin: var(--space-1) var(--space-2);
+  background: var(--border);
+}

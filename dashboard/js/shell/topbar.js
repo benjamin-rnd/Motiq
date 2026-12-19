@@ -1,12 +1,13 @@
 // <mq-topbar></mq-topbar>
 //
-// The bar at the top of every page: app name, theme toggle and settings.
+// The bar at the top of every page: title with the app switcher, theme
+// toggle and settings.
 class TopbarComponent extends Component {
   render() {
     this.setAttribute('role', 'banner');
     this.innerHTML = `
       <div class="topbar-left">
-        <span class="app-name">${Dom.escapeHtml(APP.name)}</span>
+        <mq-app-switcher></mq-app-switcher>
       </div>
       <div class="topbar-right">
         <button class="icon-btn" type="button" id="theme-toggle" title="Toggle dark mode">

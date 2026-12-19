@@ -34,6 +34,7 @@ Dashboard: open `index.html` directly from disk. Base URL and API key are entere
 Dashboard code: `dashboard/README.md` describes the structure and how to add cards, pages and components. Key constraints:
 - **Classic scripts only:** pages opened from `file://` cannot load ES modules. Each JS file defines one global, and `index.html` sets the load order.
 - **Components:** pages are built from light-DOM custom elements (`mq-*`) that take data through `setData()`.
+- **Selected app:** `Apps` (`js/core/apps.js`) keeps the app chosen in the topbar's switcher, and `Api.get` appends it as `app_id` automatically.
 - **Where values live:** visual values go in `css/base/tokens.css`. Repeated or configurable values go in `js/core/constants.js`.
 
 ## Architecture
@@ -50,7 +51,7 @@ Dashboard code: `dashboard/README.md` describes the structure and how to add car
 - **Breakdowns:** device, OS, color scheme, orientation, connectivity and accessibility come from the `app_launched` event's properties. The SDK sets these in `Motiq+Tracking.swift` `trackAppLaunch()`. Changing a property name requires changing both sides.
 - **Session duration:** computed per `session_id` as the time from `app_launched` to `app_backgrounded`.
 - **Users:** `user_id` is the device's IDFV, and "users" means distinct `user_id`.
-- **Cross-app mode:** `app_id` is set only when the SDK runs in `.crossApp(appId:)` mode.
+- **Cross-app mode:** `app_id` is set only when the SDK runs in `.crossApp(appId:)` mode. Every `/analytics/*` endpoint takes an optional `?app_id=` query parameter, applied in `crud.py` through the bound `APP_FILTER` fragment. Without it, the analytics cover all apps, including events with a `NULL` `app_id`. `GET /analytics/apps` lists the distinct non-null app ids for the dashboard's app switcher.
 
 **SDK (`sdk/Sources/Motiq/`):** `Motiq` is a singleton `actor`, split into extensions by concern (API, Batching, Device, Persistence, Queue, Session, Tracking). The public `configure`/`track` are `nonisolated` and hop into the actor with `Task {}`. How the queue flushes:
 - **Triggers:** a flush happens at `batchSize` or after `flushIntervalSeconds`.
