@@ -11,6 +11,8 @@
 class DonutChartComponent extends Component {
   static CUTOUT = '68%';
   static HOVER_OFFSET = 4;
+  static SPACING = 1;         // px gap between segments
+  static SEGMENT_RADIUS = 4;  // px, like the bar chart's BAR_RADIUS
 
   #canvas;
   #legend;
@@ -52,6 +54,10 @@ class DonutChartComponent extends Component {
     this.#canvas.width = size;
     this.#canvas.height = size;
 
+    // A single visible segment is a closed ring: a gap or rounded ends
+    // would only cut it open at the top
+    const isRing = values.filter((value) => value > 0).length <= 1;
+
     Charts.draw(this.#canvas, {
       type: 'doughnut',
       data: {
@@ -60,12 +66,14 @@ class DonutChartComponent extends Component {
           data: values,
           backgroundColor: Charts.palette(labels.length),
           borderWidth: 0,
+          borderRadius: isRing ? 0 : DonutChartComponent.SEGMENT_RADIUS,
           hoverOffset: DonutChartComponent.HOVER_OFFSET,
         }],
       },
       options: {
         responsive: false,
         cutout: DonutChartComponent.CUTOUT,
+        spacing: isRing ? 0 : DonutChartComponent.SPACING,
         plugins: {
           legend: { display: false },
           // Same content as the bar chart tooltips: name, then share and count
