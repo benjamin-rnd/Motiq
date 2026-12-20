@@ -1,314 +1,234 @@
+"""Sample data for the tests and for local development (seed_dev_db.py).
+
+The events are generated, but deterministic: a fixed random seed and the same `now`
+always give the same events. The tests use FIXED_NOW, so their expected numbers never
+change; local development uses the current time.
+
+The data imitates two apps of one vendor, with the property values the SDK really
+sends:
+- users arrive over HISTORY_DAYS days, longer than the 30-day window, so that window 
+    holds returning users too
+- each user has a device, OS version, color scheme and accessibility settings, and an
+    engagement level that decides how often they come back
+- a session is app_launched, some view_appeared/button_tapped events and, unless the app
+    was killed, app_backgrounded
+- some users use both apps: they share the IDFV, so their user_id is the same
+"""
+
+import json
+import math
+import random
+import uuid
+from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
+
 from sqlalchemy import text
 from sqlalchemy.orm import Session
+
+# The "now" of the tests: conftest.py overrides main.get_now with it.
+# A Monday afternoon, so "today" already has activity.
+FIXED_NOW = datetime(2026, 6, 15, 14, 0, tzinfo=timezone.utc)
 
 MAIN_APP = "com.example.app"
 OTHER_APP = "com.example.other"
 
-def seed(db: Session) -> None:
-    now = datetime.now(timezone.utc)
+RANDOM_SEED = 20260615
+HISTORY_DAYS = 45
+MAIN_APP_USERS = 140
+OTHER_APP_USERS = 40
+SHARED_USERS = 12               # of OTHER_APP's users, also use MAIN_APP
 
-    def ts(delta: timedelta) -> str:
-        return (now + delta).strftime("%Y-%m-%dT%H:%M:%SZ")
+KILLED_SESSION_SHARE = 0.04     # sessions without app_backgrounded
+MAX_SESSIONS_PER_DAY = 5
 
-    def ago(**kwargs) -> timedelta:
-        return -timedelta(**kwargs)
+# MARK: Value distributions
+# (value, weight)
+DEVICES = [
+    ("iPhone 17 Pro", 10), ("iPhone 17 Pro Max", 6), ("iPhone 17", 8), ("iPhone Air", 3),
+    ("iPhone 16 Pro", 9), ("iPhone 16", 10), ("iPhone 16e", 4),
+    ("iPhone 15 Pro", 8), ("iPhone 15", 9), ("iPhone 14", 8), ("iPhone 13", 7),
+    ("iPhone SE (3rd generation)", 3),
+    ("iPad (10th generation)", 3), ("iPad Air (5th generation)", 3),
+]
+OS_VERSIONS = [("26.5", 30), ("26.4.1", 25), ("26.3", 10), ("18.7", 15), ("18.6.2", 10), ("17.7", 3)]
+# Devices sold with iOS 26 cannot run anything older
+IOS_26_ONLY_DEVICES = ("iPhone 17", "iPhone Air")
 
-    # helper function: add complete app launch and close
-    def session_events(
-        user_id: str,
-        session_id: str,
-        launch_delta: timedelta,
-        duration_minutes: int,
-        device_model: str,
-        os_version: str,
-        color_scheme: str,
-        orientation: str,
-        connectivity: str,
-        accessibility_features: list[str],
-        extra_events: list[dict] | None = None,
-        app_id: str = MAIN_APP,
-    ) -> list[dict]:
-        launch_ts = ts(launch_delta)
-        close_ts = ts(launch_delta + timedelta(minutes=duration_minutes))
-        props = {
-            "device_model": device_model,
-            "os_version": os_version,
-            "app_version": "1.0.0",
-            "color_scheme": color_scheme,
-            "orientation": orientation,
-            "connectivity": connectivity,
-            "accessibility_features": accessibility_features,
-        }
-        events = [
-            {"event_name": "app_launched", "user_id": user_id, "session_id": session_id, "timestamp": launch_ts, "properties": props},
-        ]
-        if extra_events:
-            events.extend(extra_events)
-        events.append(
-            {"event_name": "app_backgrounded", "user_id": user_id, "session_id": session_id, "timestamp": close_ts, "properties": {}}
-        )
-        for event in events:
-            event["app_id"] = app_id
-        return events
+DARK_MODE_SHARE = 0.42
+ACCESSIBILITY_FEATURES = [
+    ("bold_text", 0.08), ("darker_system_colors", 0.03), ("reduce_motion", 0.06),
+    ("reduce_transparency", 0.04), ("voice_over", 0.01),
+]
 
-    all_events: list[dict] = []
+# (name, weight, chance to return on a given day, days after the first visit they keep coming back)
+ENGAGEMENT_LEVELS = [
+    ("power",   10, 0.70, HISTORY_DAYS),
+    ("regular", 30, 0.35, HISTORY_DAYS),
+    ("casual",  35, 0.12, HISTORY_DAYS),
+    ("churned", 25, 0.30, 3),
+]
 
-    # MARK: Week 4 - first active 0-7 days ago
-    # User 01: 3F2A... iPhone 15 Pro, dark, wifi, 2 sessions
-    all_events += session_events(
-        "3F2A1B4C-D5E6-7890-ABCD-EF1234567890", "A1B2C3D4-E5F6-7890-ABCD-111111111111",
-        ago(hours=3), 8,
-        "iPhone 15 Pro", "18.3", "dark", "portrait", "wifi", [],
-        extra_events=[
-            {"event_name": "view_appeared", "user_id": "3F2A1B4C-D5E6-7890-ABCD-EF1234567890", "session_id": "A1B2C3D4-E5F6-7890-ABCD-111111111111", "timestamp": ts(ago(hours=3) + timedelta(seconds=5)), "properties": {"screen": "home"}},
-            {"event_name": "button_tapped", "user_id": "3F2A1B4C-D5E6-7890-ABCD-EF1234567890", "session_id": "A1B2C3D4-E5F6-7890-ABCD-111111111111", "timestamp": ts(ago(hours=3) + timedelta(seconds=40)), "properties": {"button_id": "explore_button", "screen": "home"}},
-        ]
-    )
-    all_events += session_events(
-        "3F2A1B4C-D5E6-7890-ABCD-EF1234567890", "A1B2C3D4-E5F6-7890-ABCD-111111111112",
-        ago(hours=1), 5,
-        "iPhone 15 Pro", "18.3", "dark", "portrait", "cellular", [],
-    )
+# Hour of day (UTC) a session starts at: little at night, most in the evening
+HOUR_WEIGHTS = [1, 1, 1, 1, 1, 1, 2, 4, 6, 6, 5, 5, 6, 6, 5, 5, 6, 7, 9, 10, 10, 8, 5, 2]
+MEDIAN_SESSION_SECONDS = 210
+MIN_SESSION_SECONDS = 15
+MAX_SESSION_SECONDS = 45 * 60
+SECONDS_PER_CUSTOM_EVENT = 40
 
-    # User 02: 7C8D... iPhone 14, light, wifi, larger_text
-    all_events += session_events(
-        "7C8D9E0F-A1B2-3456-CDEF-222222222222", "B2C3D4E5-F6A7-8901-BCDE-222222222221",
-        ago(hours=2), 10,
-        "iPhone 14", "18.2", "light", "portrait", "wifi", ["larger_text"],
-        extra_events=[
-            {"event_name": "button_tapped", "user_id": "7C8D9E0F-A1B2-3456-CDEF-222222222222", "session_id": "B2C3D4E5-F6A7-8901-BCDE-222222222221", "timestamp": ts(ago(hours=2) + timedelta(minutes=1)), "properties": {"button_id": "purchase_button", "screen": "shop"}},
-        ]
-    )
+@dataclass(frozen=True)
+class AppProfile:
+    app_id: str
+    screens: list[str]
+    buttons: list[tuple[str, str]]  # (button_id, screen)
+    current_version: str
+    previous_version: str
+    released_days_ago: int          # of current_version
 
-    # User 03: 1A2B... iPhone 15, dark, wifi, voiceover + larger_text
-    all_events += session_events(
-        "1A2B3C4D-E5F6-7890-ABCD-333333333333", "C3D4E5F6-A7B8-9012-CDEF-333333333331",
-        ago(hours=4), 7,
-        "iPhone 15", "18.3", "dark", "portrait", "wifi", ["voiceover", "larger_text"],
-        extra_events=[
-            {"event_name": "view_appeared", "user_id": "1A2B3C4D-E5F6-7890-ABCD-333333333333", "session_id": "C3D4E5F6-A7B8-9012-CDEF-333333333331", "timestamp": ts(ago(hours=4) + timedelta(seconds=5)), "properties": {"screen": "onboarding"}},
-            {"event_name": "button_tapped", "user_id": "1A2B3C4D-E5F6-7890-ABCD-333333333333", "session_id": "C3D4E5F6-A7B8-9012-CDEF-333333333331", "timestamp": ts(ago(hours=4) + timedelta(minutes=1)), "properties": {"button_id": "onboarding_complete", "screen": "onboarding"}},
-        ]
-    )
+APPS = {
+    MAIN_APP: AppProfile(
+        MAIN_APP,
+        screens=["home", "search", "detail", "favorites", "settings"],
+        buttons=[("search_button", "home"), ("filter_button", "search"),
+                 ("add_to_favorites", "detail"), ("share_button", "detail")],
+        current_version="3.2.0", previous_version="3.1.4", released_days_ago=10,
+    ),
+    OTHER_APP: AppProfile(
+        OTHER_APP,
+        screens=["dashboard", "editor", "library", "settings"],
+        buttons=[("new_document", "dashboard"), ("export_button", "editor"),
+                 ("import_button", "library")],
+        current_version="1.4.2", previous_version="1.4.1", released_days_ago=25,
+    ),
+}
 
-    # User 04: 9E8D... iPhone 13, light, cellular, 2 sessions
-    all_events += session_events(
-        "9E8D7C6B-A5F4-3210-FEDC-444444444444", "D4E5F6A7-B8C9-0123-DEFA-444444444441",
-        ago(hours=5), 6,
-        "iPhone 13", "18.1", "light", "portrait", "cellular", [],
-    )
-    all_events += session_events(
-        "9E8D7C6B-A5F4-3210-FEDC-444444444444", "D4E5F6A7-B8C9-0123-DEFA-444444444442",
-        ago(hours=1, minutes=30), 8,
-        "iPhone 13", "18.1", "light", "landscape", "wifi", [],
-        extra_events=[
-            {"event_name": "button_tapped", "user_id": "9E8D7C6B-A5F4-3210-FEDC-444444444444", "session_id": "D4E5F6A7-B8C9-0123-DEFA-444444444442", "timestamp": ts(ago(hours=1, minutes=30) + timedelta(minutes=1)), "properties": {"button_id": "purchase_button", "screen": "shop"}},
-        ]
-    )
+@dataclass(frozen=True)
+class User:
+    user_id: str
+    device_model: str
+    os_version: str
+    color_scheme: str
+    accessibility_features: list[str]
+    wifi_share: float
 
-    # User 05: B1C2... iPhone 15 Pro, dark, wifi, reduce_motion
-    all_events += session_events(
-        "B1C2D3E4-F5A6-7890-BCDE-555555555555", "E5F6A7B8-C9D0-1234-EFAB-555555555551",
-        ago(hours=2, minutes=30), 5,
-        "iPhone 15 Pro", "18.3", "dark", "portrait", "wifi", ["reduce_motion"],
+    @property
+    def is_ipad(self) -> bool:
+        return self.device_model.startswith("iPad")
+
+# MARK: Generation
+def _pick(rng: random.Random, weighted: list[tuple[str, int]]) -> str:
+    values, weights = zip(*weighted)
+    return rng.choices(values, weights=weights)[0]
+
+def _uuid(rng: random.Random) -> str:
+    return str(uuid.UUID(int=rng.getrandbits(128), version=4)).upper()
+
+def _timestamp(moment: datetime) -> str:
+    return moment.strftime("%Y-%m-%dT%H:%M:%SZ")
+
+def _make_user(rng: random.Random) -> User:
+    device = _pick(rng, DEVICES)
+    os_versions = OS_VERSIONS
+    if device.startswith(IOS_26_ONLY_DEVICES):
+        os_versions = [(v, w) for v, w in OS_VERSIONS if v.startswith("26.")]
+    return User(
+        user_id=_uuid(rng),
+        device_model=device,
+        os_version=_pick(rng, os_versions),
+        color_scheme="dark" if rng.random() < DARK_MODE_SHARE else "light",
+        accessibility_features=[name for name, share in ACCESSIBILITY_FEATURES if rng.random() < share],
+        wifi_share=1.0 if device.startswith("iPad") else rng.uniform(0.5, 0.95),
     )
 
-    # MARK: Week 3 - first active 8-14 days ago
-    # User 06: C2D3... iPhone 14, light, wifi
-    all_events += session_events(
-        "C2D3E4F5-A6B7-8901-CDEF-666666666666", "F6A7B8C9-D0E1-2345-FABC-666666666661",
-        ago(days=10), 8,
-        "iPhone 14", "18.2", "light", "portrait", "wifi", [],
-        extra_events=[
-            {"event_name": "button_tapped", "user_id": "C2D3E4F5-A6B7-8901-CDEF-666666666666", "session_id": "F6A7B8C9-D0E1-2345-FABC-666666666661", "timestamp": ts(ago(days=10) + timedelta(minutes=1)), "properties": {"button_id": "purchase_button", "screen": "shop"}},
-        ]
-    )
-    all_events += session_events(
-        "C2D3E4F5-A6B7-8901-CDEF-666666666666", "F6A7B8C9-D0E1-2345-FABC-666666666662",
-        ago(days=2), 6,
-        "iPhone 14", "18.2", "light", "portrait", "wifi", [],
-    )
+def _session_events(rng: random.Random, app: AppProfile, user: User, launch: datetime,
+                    duration: int, days_ago: int) -> list[dict]:
+    session_id = _uuid(rng)
+    end = launch + timedelta(seconds=duration)
 
-    # User 07: D3E4... iPhone 13, dark, wifi, bold_text
-    all_events += session_events(
-        "D3E4F5A6-B7C8-9012-DEFA-777777777777", "A7B8C9D0-E1F2-3456-ABCD-777777777771",
-        ago(days=12), 6,
-        "iPhone 13", "18.1", "dark", "portrait", "wifi", ["bold_text"],
-    )
-    all_events += session_events(
-        "D3E4F5A6-B7C8-9012-DEFA-777777777777", "A7B8C9D0-E1F2-3456-ABCD-777777777772",
-        ago(days=3), 4,
-        "iPhone 13", "18.1", "dark", "portrait", "wifi", ["bold_text"],
-    )
+    on_current_version = days_ago <= app.released_days_ago and rng.random() < 0.85
+    landscape_share = 0.6 if user.is_ipad else 0.05
+    properties = {
+        "device_model": user.device_model,
+        "os_version": user.os_version,
+        "app_version": app.current_version if on_current_version else app.previous_version,
+        "color_scheme": user.color_scheme,
+        "orientation": "landscape" if rng.random() < landscape_share else "portrait",
+        "connectivity": "wifi" if rng.random() < user.wifi_share else "cellular",
+        "accessibility_features": user.accessibility_features,
+    }
 
-    # User 08: E4F5... iPhone 15, light, cellular
-    all_events += session_events(
-        "E4F5A6B7-C8D9-0123-EFAB-888888888888", "B8C9D0E1-F2A3-4567-BCDE-888888888881",
-        ago(days=9), 5,
-        "iPhone 15", "18.3", "light", "portrait", "cellular", [],
-    )
-    all_events += session_events(
-        "E4F5A6B7-C8D9-0123-EFAB-888888888888", "B8C9D0E1-F2A3-4567-BCDE-888888888882",
-        ago(hours=6), 7,
-        "iPhone 15", "18.3", "light", "portrait", "cellular", [],
-    )
+    def event(name: str, moment: datetime, props: dict) -> dict:
+        return {"event_name": name, "user_id": user.user_id, "session_id": session_id,
+                "app_id": app.app_id, "timestamp": _timestamp(moment), "properties": props}
 
-    # User 09: F5A6... iPhone 15 Pro, dark, wifi
-    all_events += session_events(
-        "F5A6B7C8-D9E0-1234-FABC-999999999999", "C9D0E1F2-A3B4-5678-CDEF-999999999991",
-        ago(days=11), 9,
-        "iPhone 15 Pro", "18.3", "dark", "portrait", "wifi", [],
-    )
-    all_events += session_events(
-        "F5A6B7C8-D9E0-1234-FABC-999999999999", "C9D0E1F2-A3B4-5678-CDEF-999999999992",
-        ago(days=1), 5,
-        "iPhone 15 Pro", "18.3", "dark", "portrait", "wifi", [],
-    )
+    events = [event("app_launched", launch, properties)]
 
-    # User 10: A6B7... iPhone 14, light, wifi, larger_text + reduce_motion
-    all_events += session_events(
-        "A6B7C8D9-E0F1-2345-ABCD-AAAAAAAAAAAA", "D0E1F2A3-B4C5-6789-DEFA-AAAAAAAAAAAA",
-        ago(days=13), 7,
-        "iPhone 14", "18.2", "light", "portrait", "wifi", ["larger_text", "reduce_motion"],
-    )
+    custom_count = duration // SECONDS_PER_CUSTOM_EVENT + rng.randint(0, 2)
+    offsets = sorted(rng.randint(1, max(1, duration - 1)) for _ in range(custom_count))
+    for offset in offsets:
+        moment = launch + timedelta(seconds=offset)
+        if rng.random() < 0.6:
+            events.append(event("view_appeared", moment, {"screen": rng.choice(app.screens)}))
+        else:
+            button_id, screen = rng.choice(app.buttons)
+            events.append(event("button_tapped", moment, {"button_id": button_id, "screen": screen}))
 
-    # MARK: Week 2 - first active 15-21 days ago
-    # User 11: B7C8... iPhone 13, dark, wifi
-    all_events += session_events(
-        "B7C8D9E0-F1A2-3456-BCDE-BBBBBBBBBBBB", "E1F2A3B4-C5D6-7890-EFAB-BBBBBBBBBBBB",
-        ago(days=18), 6,
-        "iPhone 13", "18.1", "dark", "portrait", "wifi", [],
-        extra_events=[
-            {"event_name": "button_tapped", "user_id": "B7C8D9E0-F1A2-3456-BCDE-BBBBBBBBBBBB", "session_id": "E1F2A3B4-C5D6-7890-EFAB-BBBBBBBBBBBB", "timestamp": ts(ago(days=18) + timedelta(minutes=1)), "properties": {"button_id": "settings_button", "screen": "home"}},
-            {"event_name": "button_tapped", "user_id": "B7C8D9E0-F1A2-3456-BCDE-BBBBBBBBBBBB", "session_id": "E1F2A3B4-C5D6-7890-EFAB-BBBBBBBBBBBB", "timestamp": ts(ago(days=18) + timedelta(minutes=2)), "properties": {"button_id": "notifications_toggle", "screen": "settings"}},
-        ]
-    )
-    all_events += session_events(
-        "B7C8D9E0-F1A2-3456-BCDE-BBBBBBBBBBBB", "E1F2A3B4-C5D6-7890-EFAB-BBBBBBBBBBBC",
-        ago(days=4), 5,
-        "iPhone 13", "18.1", "dark", "portrait", "wifi", [],
-    )
+    if rng.random() >= KILLED_SESSION_SHARE:
+        events.append(event("app_backgrounded", end, {}))
+    return events
 
-    # User 12: C8D9... iPhone 16, light, wifi
-    all_events += session_events(
-        "C8D9E0F1-A2B3-4567-CDEF-CCCCCCCCCCCC", "F2A3B4C5-D6E7-8901-FABC-CCCCCCCCCCCC",
-        ago(days=20), 12,
-        "iPhone 16", "18.4", "light", "portrait", "wifi", [],
-    )
-    all_events += session_events(
-        "C8D9E0F1-A2B3-4567-CDEF-CCCCCCCCCCCC", "F2A3B4C5-D6E7-8901-FABC-CCCCCCCCCCCD",
-        ago(days=5), 8,
-        "iPhone 16", "18.4", "light", "portrait", "wifi", [],
-    )
+def _app_usage(rng: random.Random, app: AppProfile, user: User, now: datetime) -> list[dict]:
+    _, _, return_chance, active_days = rng.choices(
+        ENGAGEMENT_LEVELS, weights=[level[1] for level in ENGAGEMENT_LEVELS])[0]
+    first_seen = rng.randint(0, HISTORY_DAYS - 1)  # days ago
+    today = now.replace(hour=0, minute=0, second=0, microsecond=0)
 
-    # User 13: D9E0... iPhone 16 Pro, dark, cellular
-    all_events += session_events(
-        "D9E0F1A2-B3C4-5678-DEFA-DDDDDDDDDDDD", "A3B4C5D6-E7F8-9012-ABCD-DDDDDDDDDDDD",
-        ago(days=16), 9,
-        "iPhone 16 Pro", "18.4", "dark", "portrait", "cellular", ["bold_text"],
-    )
-    all_events += session_events(
-        "D9E0F1A2-B3C4-5678-DEFA-DDDDDDDDDDDD", "A3B4C5D6-E7F8-9012-ABCD-DDDDDDDDDDDE",
-        ago(hours=8), 6,
-        "iPhone 16 Pro", "18.4", "dark", "portrait", "cellular", ["bold_text"],
-    )
+    events: list[dict] = []
+    for days_ago in range(first_seen, -1, -1):
+        days_since_first = first_seen - days_ago
+        is_first_day = days_since_first == 0
+        if not is_first_day and (days_since_first > active_days or rng.random() >= return_chance):
+            continue
 
-    # User 14: E0F1... iPhone 15, light, wifi
-    all_events += session_events(
-        "E0F1A2B3-C4D5-6789-EFAB-EEEEEEEEEEEE", "B4C5D6E7-F8A9-0123-BCDE-EEEEEEEEEEEE",
-        ago(days=17), 5,
-        "iPhone 15", "18.3", "light", "portrait", "wifi", [],
-    )
+        sessions = 1
+        while sessions < MAX_SESSIONS_PER_DAY and rng.random() < 0.35:
+            sessions += 1
 
-    # User 15: F1A2... iPhone 14, dark, wifi
-    all_events += session_events(
-        "F1A2B3C4-D5E6-7890-FABC-FFFFFFFFFFFF", "C5D6E7F8-A9B0-1234-CDEF-FFFFFFFFFFFF",
-        ago(days=19), 4,
-        "iPhone 14", "18.2", "dark", "landscape", "wifi", ["larger_text"],
-    )
+        day_start = today - timedelta(days=days_ago)
+        for _ in range(sessions):
+            hour = rng.choices(range(24), weights=HOUR_WEIGHTS)[0]
+            launch = day_start + timedelta(hours=hour, seconds=rng.randint(0, 3599))
+            duration = round(rng.lognormvariate(math.log(MEDIAN_SESSION_SECONDS), 0.75))
+            duration = min(max(duration, MIN_SESSION_SECONDS), MAX_SESSION_SECONDS)
+            # Today's sessions must have ended already
+            if launch + timedelta(seconds=duration) > now:
+                continue
+            events += _session_events(rng, app, user, launch, duration, days_ago)
+    return events
 
-    # MARK: Week 1 - first active 22-28 days ago
-    # User 16: A2B3... iPhone 13 Pro, dark, wifi
-    all_events += session_events(
-        "A2B3C4D5-E6F7-8901-ABCD-111111111110", "D6E7F8A9-B0C1-2345-DEFA-111111111110",
-        ago(days=25), 10,
-        "iPhone 13 Pro", "18.1", "dark", "portrait", "wifi", ["reduce_motion"],
-    )
-    all_events += session_events(
-        "A2B3C4D5-E6F7-8901-ABCD-111111111110", "D6E7F8A9-B0C1-2345-DEFA-111111111111",
-        ago(days=6), 7,
-        "iPhone 13 Pro", "18.1", "dark", "portrait", "wifi", ["reduce_motion"],
-    )
+def generate_events(now: datetime) -> list[dict]:
+    rng = random.Random(RANDOM_SEED)
+    main_users = [_make_user(rng) for _ in range(MAIN_APP_USERS)]
+    other_users = rng.sample(main_users, SHARED_USERS) + \
+        [_make_user(rng) for _ in range(OTHER_APP_USERS - SHARED_USERS)]
 
-    # User 17: B3C4... iPhone 16, light, cellulars
-    all_events += session_events(
-        "B3C4D5E6-F7A8-9012-BCDE-222222222220", "E7F8A9B0-C1D2-3456-EFAB-222222222220",
-        ago(days=27), 8,
-        "iPhone 16", "18.4", "light", "portrait", "cellular", [],
-    )
-    all_events += session_events(
-        "B3C4D5E6-F7A8-9012-BCDE-222222222220", "E7F8A9B0-C1D2-3456-EFAB-222222222221",
-        ago(days=2), 9,
-        "iPhone 16", "18.4", "light", "portrait", "cellular", [],
-    )
+    events: list[dict] = []
+    for user in main_users:
+        events += _app_usage(rng, APPS[MAIN_APP], user, now)
+    for user in other_users:
+        events += _app_usage(rng, APPS[OTHER_APP], user, now)
+    return events
 
-    # User 18: C4D5... iPhone 15 Pro, dark, wifi
-    all_events += session_events(
-        "C4D5E6F7-A8B9-0123-CDEF-333333333330", "F8A9B0C1-D2E3-4567-FABC-333333333330",
-        ago(days=23), 6,
-        "iPhone 15 Pro", "18.3", "dark", "portrait", "wifi", [],
-    )
+# MARK: Seeding
+def seed(db: Session, now: datetime) -> None:
+    """Replaces all events with the sample data, generated relative to `now`."""
+    rows = [{**event, "properties": json.dumps(event["properties"])} for event in generate_events(now)]
 
-    # User 19: D5E6... iPhone 14, light, wifi
-    all_events += session_events(
-        "D5E6F7A8-B9C0-1234-DEFA-444444444440", "A9B0C1D2-E3F4-5678-ABCD-444444444440",
-        ago(days=26), 5,
-        "iPhone 14", "18.2", "light", "portrait", "wifi", ["larger_text"],
-    )
-
-    # User 20: E6F7... iPhone 13, dark, cellular
-    all_events += session_events(
-        "E6F7A8B9-C0D1-2345-EFAB-555555555550", "B0C1D2E3-F4A5-6789-BCDE-555555555550",
-        ago(days=24), 7,
-        "iPhone 13", "18.1", "dark", "portrait", "cellular", ["bold_text"],
-    )
-
-    # MARK: Other app
-    # User 21: 0A1B... iPad Pro, light, wifi, today
-    all_events += session_events(
-        "0A1B2C3D-4E5F-6789-ABCD-0000000000A1", "0B1C2D3E-4F5A-6789-BCDE-0000000000A1",
-        ago(hours=1), 15,
-        "iPad Pro", "18.4", "light", "landscape", "wifi", [],
-        app_id=OTHER_APP,
-    )
-
-    # User 01 again, 3 days ago
-    all_events += session_events(
-        "3F2A1B4C-D5E6-7890-ABCD-EF1234567890", "0C1D2E3F-4A5B-6789-CDEF-0000000000A2",
-        ago(days=3), 4,
-        "iPhone 15 Pro", "18.3", "dark", "portrait", "wifi", [],
-        app_id=OTHER_APP,
-    )
-
-    # MARK: clear table and refill it
     db.execute(text("DELETE FROM events"))
-
-    for event in all_events:
-        import json
-        db.execute(
-            text("""
-                INSERT INTO events (event_name, user_id, session_id, app_id, timestamp, properties)
-                VALUES (:event_name, :user_id, :session_id, :app_id, :timestamp, :properties)
-            """),
-            {
-                "event_name": event["event_name"],
-                "user_id": event["user_id"],
-                "session_id": event["session_id"],
-                "app_id": event["app_id"],
-                "timestamp": event["timestamp"],
-                "properties": json.dumps(event["properties"]),
-            }
-        )
-
+    db.execute(
+        text("""
+            INSERT INTO events (event_name, user_id, session_id, app_id, timestamp, properties)
+            VALUES (:event_name, :user_id, :session_id, :app_id, :timestamp, :properties)
+        """),
+        rows,
+    )
     db.commit()

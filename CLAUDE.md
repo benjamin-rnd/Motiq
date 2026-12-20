@@ -59,4 +59,6 @@ Dashboard code: `dashboard/README.md` describes the structure and how to add car
 - **4xx failures:** the batch is dropped.
 - **`debugMode`:** the batch is dumped to the console instead of sent.
 
-**Tests (`api/conftest.py`):** these use a session-scoped SQLite file at `api/tests/mock.db`. `tests/seed.py` seeds it once per session; the seed deletes all events first and generates data relative to "now". Both `get_db` and `get_readonly_db` are overridden to use this session. `tests/seed.py` is also reused by `seed_dev_db.py` for local dev data.
+**Time windows:** analytics never use SQLite's `'now'`. The reference time comes from the `main.get_now` dependency and is passed to `crud`, which computes window bounds in Python in the stored ISO-8601 format, so comparisons are exact to the second.
+
+**Tests (`api/conftest.py`):** these use a session-scoped SQLite file at `api/tests/mock.db`. `tests/seed.py` seeds it once per session; the seed deletes all events first. It generates ~16k events for two apps from a fixed random seed, relative to `seed.FIXED_NOW`, and `get_now` is overridden with the same value, so expected numbers do not depend on the time of day. Changing the generator changes those numbers. Both `get_db` and `get_readonly_db` are overridden to use this session. `tests/seed.py` is also reused by `seed_dev_db.py` for local dev data, relative to the current time.

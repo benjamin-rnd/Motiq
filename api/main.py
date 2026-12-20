@@ -1,5 +1,6 @@
 import tomllib
 from contextlib import asynccontextmanager
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Annotated
 
@@ -58,26 +59,32 @@ def check_health(key: str = Depends(verify_api_key)):
 
 AppId = Annotated[str | None, Query(min_length=1, description="Only count events of this app")]
 
+# The reference time for all time windows. A dependency, so tests can fix it.
+def get_now() -> datetime:
+    return datetime.now(timezone.utc)
+
+Now = Annotated[datetime, Depends(get_now)]
+
 @app.get("/analytics/apps", status_code=status.HTTP_200_OK)
 def get_apps(db: Session = Depends(get_readonly_db), key: str = Depends(verify_api_key)):
     return {"apps": crud.get_all_app_ids(db)}
 
 @app.get("/analytics/users/active", status_code=status.HTTP_200_OK)
-def get_dau_mau(app_id: AppId = None, db: Session = Depends(get_readonly_db), key: str = Depends(verify_api_key)):
-    return {"dau": crud.get_daily_active_users(db, app_id),
-            "mau": crud.get_monthly_active_users(db, app_id)}
+def get_dau_mau(now: Now, app_id: AppId = None, db: Session = Depends(get_readonly_db), key: str = Depends(verify_api_key)):
+    return {"dau": crud.get_daily_active_users(db, now, app_id),
+            "mau": crud.get_monthly_active_users(db, now, app_id)}
 
 @app.get("/analytics/users/new-vs-returning", status_code=status.HTTP_200_OK)
-def get_new_vs_returning_users(days: int, app_id: AppId = None, db: Session = Depends(get_readonly_db), key: str = Depends(verify_api_key)):
-    return crud.get_new_vs_returning_users(db, days, app_id)
+def get_new_vs_returning_users(days: int, now: Now, app_id: AppId = None, db: Session = Depends(get_readonly_db), key: str = Depends(verify_api_key)):
+    return crud.get_new_vs_returning_users(db, days, now, app_id)
 
 @app.get("/analytics/sessions/summary", status_code=status.HTTP_200_OK)
-def get_session_summary(app_id: AppId = None, db: Session = Depends(get_readonly_db), key: str = Depends(verify_api_key)):
+def get_session_summary(now: Now, app_id: AppId = None, db: Session = Depends(get_readonly_db), key: str = Depends(verify_api_key)):
     return {
-        "sessions_today": crud.get_sessions_today(db, app_id),
-        "avg_sessions_last_7d": crud.get_avg_sessions(db, 7, app_id),
-        "avg_sessions_last_30d": crud.get_avg_sessions(db, 30, app_id),
-        "avg_duration_per_session_30d": crud.get_avg_duration_per_session(db, 30, app_id)
+        "sessions_today": crud.get_sessions_today(db, now, app_id),
+        "avg_sessions_last_7d": crud.get_avg_sessions(db, 7, now, app_id),
+        "avg_sessions_last_30d": crud.get_avg_sessions(db, 30, now, app_id),
+        "avg_duration_per_session_30d": crud.get_avg_duration_per_session(db, 30, now, app_id)
     }
 
 @app.get("/analytics/devices/breakdown", status_code=status.HTTP_200_OK)
