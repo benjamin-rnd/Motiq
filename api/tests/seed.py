@@ -14,7 +14,7 @@ sends:
     was killed, app_backgrounded
 - some users use both apps: they share the IDFV, so their user_id is the same
 - each app has a release history; users update to a new version after a few days,
-  or weeks if they turned off automatic updates
+    or weeks if they turned off automatic updates
 """
 
 import json
