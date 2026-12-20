@@ -4,6 +4,8 @@
 //   legend: "scroll" for legends that may hold many entries: they flow
 //           into two columns and scroll if needed (optional)
 //   period: a key of PERIODS; shows its label as a caption (optional)
+//   empty:  text shown instead of donut and legend while there is no data
+//           (optional, default CHART_EMPTY_LABEL)
 //
 // setData(series): see Charts for the series format
 class DonutChartComponent extends Component {
@@ -12,12 +14,14 @@ class DonutChartComponent extends Component {
 
   #canvas;
   #legend;
+  #empty;
   #updateLegendOverflow = null; // set for scrolling legends only
 
   render() {
     this.#canvas = Dom.el('canvas');
     this.#legend = Dom.el('div', { className: 'donut-legend' });
-    this.append(this.#canvas, this.#legend);
+    this.#empty = Charts.emptyState(this);
+    this.append(this.#canvas, this.#empty, this.#legend);
 
     if (this.getAttribute('legend') === 'scroll') {
       this.#legend.classList.add('donut-legend--scroll');
@@ -28,7 +32,17 @@ class DonutChartComponent extends Component {
     if (period) this.append(Dom.el('span', { className: 'donut-caption', text: period.label }));
   }
 
-  setData({ labels, values, absolutes = [] }) {
+  setData(series) {
+    const isEmpty = Charts.isEmpty(series);
+    this.#canvas.hidden = isEmpty;
+    this.#legend.hidden = isEmpty;
+    this.#empty.hidden = !isEmpty;
+    if (isEmpty) {
+      Charts.clear(this.#canvas);
+      return;
+    }
+
+    const { labels, values, absolutes = [] } = series;
     this.#renderLegend(labels, values, absolutes);
     this.#updateLegendOverflow?.();
 

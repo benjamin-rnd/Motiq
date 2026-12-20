@@ -38,11 +38,13 @@ Pages opened from `file://` cannot load ES modules, so every file is a classic `
 |---|---|---|
 | `<mq-card>` | `label` | none (wraps its children) |
 | `<mq-stat>` | `period` (key of `PERIODS`) | formatted text |
-| `<mq-donut-chart>` | `period`, `legend="scroll"` | series |
-| `<mq-bar-chart>` | none | series |
+| `<mq-donut-chart>` | `period`, `legend="scroll"`, `empty` | series |
+| `<mq-bar-chart>` | `empty` | series |
 | `<mq-app-switcher>` | none | none (reads `Apps`) |
 
 A **menu** (`css/components/menu.css`) is a small pull-down list opened as a popover, like the app switcher's. It has no component of its own: see the markup at the top of the stylesheet.
+
+A chart that gets an empty series shows a text instead of the chart: its `empty` attribute, or `CHART_EMPTY_LABEL`. Set `empty` where "no data" means something more specific, such as "No user has accessibility features turned on".
 
 A **series** is `{ labels, values, absolutes }`, three parallel arrays of labels, percentages and counts. `Charts.series(breakdown, { keys, label, sort })` builds one from an API breakdown.
 

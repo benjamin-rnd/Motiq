@@ -55,6 +55,27 @@ const Charts = (() => {
     return chart;
   }
 
+  // Removes the chart drawn on the canvas, if any. The next draw there
+  // animates again, like a first drawing.
+  function clear(canvas) {
+    drawn.get(canvas)?.chart.destroy();
+    drawn.delete(canvas);
+  }
+
+  // The text a chart component shows instead of a chart without data:
+  // its empty attribute, or CHART_EMPTY_LABEL. Starts hidden.
+  function emptyState(component) {
+    const text = component.getAttribute('empty') ?? CHART_EMPTY_LABEL;
+    const element = Dom.el('p', { className: 'chart-empty', text });
+    element.hidden = true;
+    return element;
+  }
+
+  // True for a series with nothing to show
+  function isEmpty({ labels }) {
+    return labels.length === 0;
+  }
+
   Events.on(EVENTS.themeChanged, () => {
     const colors = themeColors();
     for (const { chart, applyTheme } of drawn.values()) {
@@ -92,5 +113,5 @@ const Charts = (() => {
     };
   }
 
-  return { palette, paletteCssVars, themeColors, draw, series, percentTooltip };
+  return { palette, paletteCssVars, themeColors, draw, clear, emptyState, isEmpty, series, percentTooltip };
 })();

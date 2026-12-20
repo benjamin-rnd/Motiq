@@ -105,6 +105,10 @@ const EVENTS = {
 // Shown in place of a value that is missing or not loaded yet
 const PLACEHOLDER = '—';
 
+// Shown in place of a chart without data. A chart's empty attribute
+// replaces it with a text that fits the card.
+const CHART_EMPTY_LABEL = 'No data yet';
+
 // Labels the API sends in lowercase that need a special spelling
 const LABEL_OVERRIDES = {
   wifi: 'WiFi',

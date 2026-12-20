@@ -1,3 +1,22 @@
+/* MARK: Empty state
+   Shown by a chart component instead of its chart while there is no data
+   (see Charts.emptyState). */
+.chart-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 var(--space-4);
+  font-size: var(--text-md);
+  color: var(--text-secondary);
+  text-align: center;
+}
+
+/* In place of the donut, at its size, so donuts side by side stay aligned */
+mq-donut-chart .chart-empty {
+  width: 100%;
+  height: var(--donut-size);
+}
+
 /* MARK: Donut chart (<mq-donut-chart>)
    A donut with its legend below and an optional period caption:
 
@@ -78,7 +97,8 @@ mq-donut-chart canvas {
 
 /* MARK: Bar chart (<mq-bar-chart>)
    A horizontal bar chart that fills the card's width. Its height follows
-   the number of bars and is set when it renders. */
+   the number of bars and is set when it renders. Without data it keeps a
+   fixed height for its empty state. */
 mq-bar-chart {
   display: block;
   position: relative;
@@ -90,4 +110,12 @@ mq-bar-chart {
 
 mq-bar-chart canvas {
   width: 100% !important;
+}
+
+mq-bar-chart.is-empty {
+  height: var(--chart-empty-height);
+}
+
+mq-bar-chart .chart-empty {
+  height: 100%;
 }

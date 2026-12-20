@@ -74,6 +74,7 @@
   --icon-size: 20px;
   --icon-size-sm: 16px;
   --donut-size: 120px;
+  --chart-empty-height: 96px; /* a bar chart without data */
   --dialog-width: 440px;
   --menu-min-width: 220px;
   --menu-max-height: 320px;

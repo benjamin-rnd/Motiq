@@ -2,6 +2,8 @@
 //
 // A horizontal bar chart of percentages that fills the card's width. It
 // grows with the number of bars, so every label stays readable.
+//   empty: text shown instead of the chart while there is no data
+//          (optional, default CHART_EMPTY_LABEL)
 //
 // setData(series): see Charts for the series format
 class BarChartComponent extends Component {
@@ -11,13 +13,26 @@ class BarChartComponent extends Component {
   static TICK_FONT_SIZE = { x: 11, y: 12 };
 
   #canvas;
+  #empty;
 
   render() {
     this.#canvas = Dom.el('canvas');
-    this.append(this.#canvas);
+    this.#empty = Charts.emptyState(this);
+    this.append(this.#canvas, this.#empty);
   }
 
-  setData({ labels, values, absolutes = [] }) {
+  setData(series) {
+    const isEmpty = Charts.isEmpty(series);
+    this.classList.toggle('is-empty', isEmpty);
+    this.#canvas.hidden = isEmpty;
+    this.#empty.hidden = !isEmpty;
+    if (isEmpty) {
+      Charts.clear(this.#canvas);
+      this.style.height = '';
+      return;
+    }
+
+    const { labels, values, absolutes = [] } = series;
     const { BAR_HEIGHT, AXIS_PADDING, BAR_RADIUS, TICK_FONT_SIZE } = BarChartComponent;
     this.style.height = `${labels.length * BAR_HEIGHT + AXIS_PADDING}px`;
     const colors = Charts.themeColors();
