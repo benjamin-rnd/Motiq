@@ -90,19 +90,27 @@ const Charts = (() => {
   // into a series.
   //   keys:  which keys to show, in this order (default: all, as sent)
   //   label: turns a key into its label (default: the key itself)
-  //   sort:  largest share first
+  //   sort:  true for largest share first, or a compare function for keys
+  //          (e.g. Charts.newestVersionFirst)
   function series(breakdown, { keys = Object.keys(breakdown.percentage), label = (key) => key, sort = false } = {}) {
     const rows = keys.map((key) => ({
+      key,
       label:    label(key),
       value:    breakdown.percentage[key],
       absolute: breakdown.absolute?.[key] ?? null,
     }));
-    if (sort) rows.sort((a, b) => b.value - a.value);
+    if (typeof sort === 'function') rows.sort((a, b) => sort(a.key, b.key));
+    else if (sort) rows.sort((a, b) => b.value - a.value);
     return {
       labels:    rows.map((row) => row.label),
       values:    rows.map((row) => row.value),
       absolutes: rows.map((row) => row.absolute),
     };
+  }
+
+  // Compares version numbers part by part, so '3.10.0' comes before '3.9.1'
+  function newestVersionFirst(a, b) {
+    return b.localeCompare(a, 'en', { numeric: true });
   }
 
   // Tooltip line for a series value: " 42.5% (17)"
@@ -113,5 +121,5 @@ const Charts = (() => {
     };
   }
 
-  return { palette, paletteCssVars, themeColors, draw, clear, emptyState, isEmpty, series, percentTooltip };
+  return { palette, paletteCssVars, themeColors, draw, clear, emptyState, isEmpty, series, newestVersionFirst, percentTooltip };
 })();

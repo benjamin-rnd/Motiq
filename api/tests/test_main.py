@@ -147,25 +147,25 @@ def test_get_dau_mau_success(client: TestClient):
     response = client.get(f"/analytics/users/active?app_id={MAIN_APP}", headers={"X-API-Key": key})
 
     assert response.status_code == 200
-    assert response.json() == {"dau": 21, "mau": 131}
+    assert response.json() == {"dau": 17, "mau": 132}
 
 def test_get_new_vs_returning_users(client: TestClient):
     response_last7d = client.get(f"/analytics/users/new-vs-returning?days=7&app_id={MAIN_APP}", headers={"X-API-Key": key})
     response_last30d = client.get(f"/analytics/users/new-vs-returning?days=30&app_id={MAIN_APP}", headers={"X-API-Key": key})
 
     assert response_last7d.status_code == 200
-    assert response_last7d.json()["absolute"] == { "new_users": 17, "returning_users": 75 }
-    assert response_last7d.json()["percentage"] == { "new_users": 18.5, "returning_users": 81.5 }
+    assert response_last7d.json()["absolute"] == { "new_users": 25, "returning_users": 81 }
+    assert response_last7d.json()["percentage"] == { "new_users": 23.6, "returning_users": 76.4 }
     assert response_last30d.status_code == 200
-    assert response_last30d.json()["absolute"] == { "new_users": 94, "returning_users": 37 }
-    assert response_last30d.json()["percentage"] == { "new_users": 71.8, "returning_users": 28.2 }
+    assert response_last30d.json()["absolute"] == { "new_users": 91, "returning_users": 41 }
+    assert response_last30d.json()["percentage"] == { "new_users": 68.9, "returning_users": 31.1 }
 
 def test_get_session_summary(client: TestClient):
     response = client.get(f"/analytics/sessions/summary?app_id={MAIN_APP}", headers={"X-API-Key": key})
 
     assert response.status_code == 200
-    assert response.json() == { "sessions_today": 24, "avg_sessions_last_7d": 49.0,
-        "avg_sessions_last_30d": 38.5, "avg_duration_per_session_30d": 281.4 }
+    assert response.json() == { "sessions_today": 20, "avg_sessions_last_7d": 55.1,
+        "avg_sessions_last_30d": 43.7, "avg_duration_per_session_30d": 275.2 }
 
 def test_get_device_breakdown(client: TestClient):
     response = client.get(f"/analytics/devices/breakdown?app_id={MAIN_APP}", headers={"X-API-Key": key})
@@ -175,7 +175,7 @@ def test_get_device_breakdown(client: TestClient):
         "iPad (10th generation)": 7,
         "iPad Air (5th generation)": 4,
         "iPhone 13": 12,
-        "iPhone 14": 13,
+        "iPhone 14": 12,
         "iPhone 15": 20,
         "iPhone 15 Pro": 16,
         "iPhone 16": 14,
@@ -183,24 +183,24 @@ def test_get_device_breakdown(client: TestClient):
         "iPhone 16e": 6,
         "iPhone 17": 7,
         "iPhone 17 Pro": 14,
-        "iPhone 17 Pro Max": 7,
+        "iPhone 17 Pro Max": 6,
         "iPhone Air": 3,
         "iPhone SE (3rd generation)": 5
     }
     assert response.json()["percentage"] == {
-        "iPad (10th generation)": 5.0,
+        "iPad (10th generation)": 5.1,
         "iPad Air (5th generation)": 2.9,
-        "iPhone 13": 8.6,
-        "iPhone 14": 9.3,
-        "iPhone 15": 14.3,
-        "iPhone 15 Pro": 11.4,
-        "iPhone 16": 10.0,
-        "iPhone 16 Pro": 8.6,
+        "iPhone 13": 8.7,
+        "iPhone 14": 8.7,
+        "iPhone 15": 14.5,
+        "iPhone 15 Pro": 11.6,
+        "iPhone 16": 10.1,
+        "iPhone 16 Pro": 8.7,
         "iPhone 16e": 4.3,
-        "iPhone 17": 5.0,
-        "iPhone 17 Pro": 10.0,
-        "iPhone 17 Pro Max": 5.0,
-        "iPhone Air": 2.1,
+        "iPhone 17": 5.1,
+        "iPhone 17 Pro": 10.1,
+        "iPhone 17 Pro Max": 4.3,
+        "iPhone Air": 2.2,
         "iPhone SE (3rd generation)": 3.6
     }
 
@@ -209,22 +209,57 @@ def test_get_environment_breakdown(client: TestClient):
 
     assert response.status_code == 200
     assert response.json()["os_version"]["absolute"] == {
-        "17.7": 4, "18.6.2": 12, "18.7": 26, "26.3": 22, "26.4.1": 45, "26.5": 31
+        "17.7": 4, "18.6.2": 12, "18.7": 26, "26.3": 22, "26.4.1": 43, "26.5": 31
     }
     assert response.json()["os_version"]["percentage"] == {
-        "17.7": 2.9, "18.6.2": 8.6, "18.7": 18.6, "26.3": 15.7, "26.4.1": 32.1, "26.5": 22.1
+        "17.7": 2.9, "18.6.2": 8.7, "18.7": 18.8, "26.3": 15.9, "26.4.1": 31.2, "26.5": 22.5
     }
-    assert response.json()["color_scheme"]["absolute"] == { "dark": 47, "light": 93 }
-    assert response.json()["color_scheme"]["percentage"] == { "dark": 33.6, "light": 66.4 }
-    assert response.json()["orientation"]["absolute"] == { "landscape": 54, "portrait": 138 }
-    assert response.json()["orientation"]["percentage"] == { "landscape": 28.1, "portrait": 71.9 }
-    assert response.json()["connectivity"]["absolute"] == { "cellular": 99, "wifi": 133 }
-    assert response.json()["connectivity"]["percentage"] == { "cellular": 42.7, "wifi": 57.3 }
+    assert response.json()["color_scheme"]["absolute"] == { "dark": 46, "light": 92 }
+    assert response.json()["color_scheme"]["percentage"] == { "dark": 33.3, "light": 66.7 }
+    assert response.json()["orientation"]["absolute"] == { "landscape": 61, "portrait": 132 }
+    assert response.json()["orientation"]["percentage"] == { "landscape": 31.6, "portrait": 68.4 }
+    assert response.json()["connectivity"]["absolute"] == { "cellular": 94, "wifi": 135 }
+    assert response.json()["connectivity"]["percentage"] == { "cellular": 41.0, "wifi": 59.0 }
     assert response.json()["accessibility_features"]["absolute"] == {
         "bold_text": 13, "darker_system_colors": 3, "reduce_motion": 9, "reduce_transparency": 7, "voice_over": 2
     }
     assert response.json()["accessibility_features"]["percentage"] == {
         "bold_text": 38.2, "darker_system_colors": 8.8, "reduce_motion": 26.5, "reduce_transparency": 20.6, "voice_over": 5.9
+    }
+
+def test_get_app_version_breakdown(client: TestClient):
+    # Every user active in the last 30 days counts once, with their current version
+    response = client.get(f"/analytics/app-versions/breakdown?app_id={MAIN_APP}", headers={"X-API-Key": key})
+
+    assert response.status_code == 200
+    assert response.json()["absolute"] == { "3.1.0": 10, "3.1.4": 25, "3.2.0": 74, "3.2.1": 23 }
+    assert response.json()["percentage"] == { "3.1.0": 7.6, "3.1.4": 18.9, "3.2.0": 56.1, "3.2.1": 17.4 }
+    assert sum(response.json()["absolute"].values()) == 132  # the monthly active users
+
+def test_get_app_version_breakdown_counts_current_version_only(client: TestClient, db):
+    test_placeholder = "app_version_test_updated_user"
+    for moment, version in [(FIXED_NOW - timedelta(days=3), "3.2.0"), (FIXED_NOW - timedelta(hours=1), "3.2.1")]:
+        db.add(Event(event_name="app_launched", user_id=test_placeholder, session_id=f"{test_placeholder}-{version}",
+            app_id=MAIN_APP, timestamp=iso(moment), properties=json.dumps({"app_version": version})))
+    db.commit()
+
+    response = client.get(f"/analytics/app-versions/breakdown?app_id={MAIN_APP}", headers={"X-API-Key": key})
+
+    # teardown
+    db.execute(text(f"DELETE FROM events WHERE user_id = '{test_placeholder}'"))
+    db.commit()
+
+    assert response.json()["absolute"] == { "3.1.0": 10, "3.1.4": 25, "3.2.0": 74, "3.2.1": 24 }
+
+def test_get_app_version_breakdown_all_apps(client: TestClient):
+    # Versions of different apps must not mix, so they carry the app id
+    response = client.get("/analytics/app-versions/breakdown", headers={"X-API-Key": key})
+
+    assert response.status_code == 200
+    assert response.json()["absolute"] == {
+        "com.example.app 3.1.0": 10, "com.example.app 3.1.4": 25, "com.example.app 3.2.0": 74,
+        "com.example.app 3.2.1": 23, "com.example.other 1.4.0": 1, "com.example.other 1.4.1": 7,
+        "com.example.other 1.4.2": 28
     }
 
 def test_get_apps(client: TestClient):
@@ -257,13 +292,13 @@ def test_get_dau_mau_other_app(client: TestClient):
     response = client.get(f"/analytics/users/active?app_id={OTHER_APP}", headers={"X-API-Key": key})
 
     assert response.status_code == 200
-    assert response.json() == {"dau": 4, "mau": 39}
+    assert response.json() == {"dau": 8, "mau": 36}
 
 def test_get_dau_mau_all_apps(client: TestClient):
     response = client.get("/analytics/users/active", headers={"X-API-Key": key})
 
     assert response.status_code == 200
-    assert response.json() == {"dau": 25, "mau": 161}
+    assert response.json() == {"dau": 25, "mau": 158}
 
 def test_get_dau_mau_all_apps_includes_events_without_app_id(client: TestClient, db):
     test_placeholder = "dau_test_without_app_id"
@@ -278,8 +313,8 @@ def test_get_dau_mau_all_apps_includes_events_without_app_id(client: TestClient,
     db.execute(text(f"DELETE FROM events WHERE user_id = '{test_placeholder}'"))
     db.commit()
 
-    assert response_all.json() == {"dau": 26, "mau": 162}
-    assert response_main.json() == {"dau": 21, "mau": 131}
+    assert response_all.json() == {"dau": 26, "mau": 159}
+    assert response_main.json() == {"dau": 17, "mau": 132}
 
 def test_get_dau_mau_window_is_exact(client: TestClient, db):
     inside, outside = "mau_test_inside", "mau_test_outside"
@@ -295,14 +330,14 @@ def test_get_dau_mau_window_is_exact(client: TestClient, db):
     db.execute(text(f"DELETE FROM events WHERE user_id IN ('{inside}', '{outside}')"))
     db.commit()
 
-    assert response.json()["mau"] == 132
+    assert response.json()["mau"] == 133
 
 def test_get_session_summary_other_app(client: TestClient):
     response = client.get(f"/analytics/sessions/summary?app_id={OTHER_APP}", headers={"X-API-Key": key})
 
     assert response.status_code == 200
-    assert response.json() == { "sessions_today": 4, "avg_sessions_last_7d": 13.4,
-        "avg_sessions_last_30d": 10.3, "avg_duration_per_session_30d": 257.9 }
+    assert response.json() == { "sessions_today": 10, "avg_sessions_last_7d": 11.7,
+        "avg_sessions_last_30d": 8.5, "avg_duration_per_session_30d": 307.3 }
 
 def test_get_environment_breakdown_other_app(client: TestClient):
     response = client.get(f"/analytics/environment/breakdown?app_id={OTHER_APP}", headers={"X-API-Key": key})

@@ -49,6 +49,7 @@ Dashboard code: `dashboard/README.md` describes the structure and how to add car
 
 **Event storage:** `properties` is stored as a JSON **string** (`json.dumps` in `crud.create_event`). Queries in `crud.py` use SQLite's `json_extract`/`json_each` and SQLite date functions (`datetime('now', ...)`) on ISO-8601 timestamp strings. Analytics depend on SDK-defined conventions:
 - **Breakdowns:** device, OS, color scheme, orientation, connectivity and accessibility come from the `app_launched` event's properties. The SDK sets these in `Motiq+Tracking.swift` `trackAppLaunch()`. Changing a property name requires changing both sides.
+- **App versions:** `GET /analytics/app-versions/breakdown` differs from the other breakdowns: each user active in the last 30 days counts once, with the `app_version` of their latest `app_launched`. Without `app_id`, keys are prefixed with the app id.
 - **Session duration:** computed per `session_id` as the time from `app_launched` to `app_backgrounded`.
 - **Users:** `user_id` is the device's IDFV, and "users" means distinct `user_id`.
 - **Cross-app mode:** `app_id` is set only when the SDK runs in `.crossApp(appId:)` mode. Every `/analytics/*` endpoint takes an optional `?app_id=` query parameter, applied in `crud.py` through the bound `APP_FILTER` fragment. Without it, the analytics cover all apps, including events with a `NULL` `app_id`. `GET /analytics/apps` lists the distinct non-null app ids for the dashboard's app switcher.

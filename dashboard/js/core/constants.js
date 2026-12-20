@@ -39,6 +39,7 @@ const ENDPOINTS = {
   sessionsSummary: '/analytics/sessions/summary',
   newVsReturning:  (days) => `/analytics/users/new-vs-returning?days=${days}`,
   devices:         '/analytics/devices/breakdown',
+  appVersions:     '/analytics/app-versions/breakdown',
   environment:     '/analytics/environment/breakdown',
 };
 

@@ -91,6 +91,10 @@ def get_session_summary(now: Now, app_id: AppId = None, db: Session = Depends(ge
 def get_device_breakdown(app_id: AppId = None, db: Session = Depends(get_readonly_db), key: str = Depends(verify_api_key)):
     return crud.get_property_breakdown(db, "device_model", app_id)
 
+@app.get("/analytics/app-versions/breakdown", status_code=status.HTTP_200_OK)
+def get_app_version_breakdown(now: Now, app_id: AppId = None, db: Session = Depends(get_readonly_db), key: str = Depends(verify_api_key)):
+    return crud.get_app_version_breakdown(db, now, app_id)
+
 @app.get("/analytics/environment/breakdown", status_code=status.HTTP_200_OK)
 def get_environment_breakdown(app_id: AppId = None, db: Session = Depends(get_readonly_db), key: str = Depends(verify_api_key)):
     return {

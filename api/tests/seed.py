@@ -13,6 +13,8 @@ sends:
 - a session is app_launched, some view_appeared/button_tapped events and, unless the app
     was killed, app_backgrounded
 - some users use both apps: they share the IDFV, so their user_id is the same
+- each app has a release history; users update to a new version after a few days,
+  or weeks if they turned off automatic updates
 """
 
 import json
@@ -75,14 +77,25 @@ MIN_SESSION_SECONDS = 15
 MAX_SESSION_SECONDS = 45 * 60
 SECONDS_PER_CUSTOM_EVENT = 40
 
+# Days until a user installs a new app version: a few days with automatic updates,
+# weeks for the users who turned them off
+MEAN_UPDATE_LAG_DAYS = 3
+MANUAL_UPDATE_SHARE = 0.10
+MANUAL_UPDATE_LAG_DAYS = (20, 60)
+
 @dataclass(frozen=True)
 class AppProfile:
     app_id: str
     screens: list[str]
     buttons: list[tuple[str, str]]  # (button_id, screen)
-    current_version: str
-    previous_version: str
-    released_days_ago: int          # of current_version
+    releases: list[tuple[str, int]] # (version, released days ago), oldest first
+
+    def version_on(self, days_ago: int, first_seen: int, update_lag: float) -> str:
+        """The version a user runs on a day: the newest one out by then that they
+        installed with the app, or updated to update_lag days after its release."""
+        installed = [version for version, released in self.releases
+                     if released >= days_ago and (released >= first_seen or released - update_lag >= days_ago)]
+        return installed[-1]
 
 APPS = {
     MAIN_APP: AppProfile(
@@ -90,14 +103,14 @@ APPS = {
         screens=["home", "search", "detail", "favorites", "settings"],
         buttons=[("search_button", "home"), ("filter_button", "search"),
                  ("add_to_favorites", "detail"), ("share_button", "detail")],
-        current_version="3.2.0", previous_version="3.1.4", released_days_ago=10,
+        releases=[("3.0.2", 60), ("3.1.0", 38), ("3.1.4", 24), ("3.2.0", 10), ("3.2.1", 2)],
     ),
     OTHER_APP: AppProfile(
         OTHER_APP,
         screens=["dashboard", "editor", "library", "settings"],
         buttons=[("new_document", "dashboard"), ("export_button", "editor"),
                  ("import_button", "library")],
-        current_version="1.4.2", previous_version="1.4.1", released_days_ago=25,
+        releases=[("1.3.0", 70), ("1.4.0", 40), ("1.4.1", 30), ("1.4.2", 12)],
     ),
 }
 
@@ -140,16 +153,15 @@ def _make_user(rng: random.Random) -> User:
     )
 
 def _session_events(rng: random.Random, app: AppProfile, user: User, launch: datetime,
-                    duration: int, days_ago: int) -> list[dict]:
+                    duration: int, app_version: str) -> list[dict]:
     session_id = _uuid(rng)
     end = launch + timedelta(seconds=duration)
 
-    on_current_version = days_ago <= app.released_days_ago and rng.random() < 0.85
     landscape_share = 0.6 if user.is_ipad else 0.05
     properties = {
         "device_model": user.device_model,
         "os_version": user.os_version,
-        "app_version": app.current_version if on_current_version else app.previous_version,
+        "app_version": app_version,
         "color_scheme": user.color_scheme,
         "orientation": "landscape" if rng.random() < landscape_share else "portrait",
         "connectivity": "wifi" if rng.random() < user.wifi_share else "cellular",
@@ -180,6 +192,10 @@ def _app_usage(rng: random.Random, app: AppProfile, user: User, now: datetime) -
     _, _, return_chance, active_days = rng.choices(
         ENGAGEMENT_LEVELS, weights=[level[1] for level in ENGAGEMENT_LEVELS])[0]
     first_seen = rng.randint(0, HISTORY_DAYS - 1)  # days ago
+    if rng.random() < MANUAL_UPDATE_SHARE:
+        update_lag = rng.uniform(*MANUAL_UPDATE_LAG_DAYS)
+    else:
+        update_lag = rng.expovariate(1 / MEAN_UPDATE_LAG_DAYS)
     today = now.replace(hour=0, minute=0, second=0, microsecond=0)
 
     events: list[dict] = []
@@ -202,7 +218,8 @@ def _app_usage(rng: random.Random, app: AppProfile, user: User, now: datetime) -
             # Today's sessions must have ended already
             if launch + timedelta(seconds=duration) > now:
                 continue
-            events += _session_events(rng, app, user, launch, duration, days_ago)
+            app_version = app.version_on(days_ago, first_seen, update_lag)
+            events += _session_events(rng, app, user, launch, duration, app_version)
     return events
 
 def generate_events(now: datetime) -> list[dict]:

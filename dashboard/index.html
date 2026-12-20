@@ -81,9 +81,15 @@
       <!-- MARK: Devices & Environment -->
       <h2 class="section-title overline">Devices &amp; Environment</h2>
 
-      <mq-card label="Device Models">
-        <mq-bar-chart id="chart-devices"></mq-bar-chart>
-      </mq-card>
+      <div class="grid grid--4">
+        <mq-card label="Device Models" class="grid-span-3">
+          <mq-bar-chart id="chart-devices"></mq-bar-chart>
+        </mq-card>
+
+        <mq-card label="App Versions">
+          <mq-donut-chart id="chart-app-versions" class="donut-centered" period="30d"></mq-donut-chart>
+        </mq-card>
+      </div>
 
       <div class="grid grid--4">
         <mq-card label="OS Version">
