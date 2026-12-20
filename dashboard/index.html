@@ -81,25 +81,25 @@
       <!-- MARK: Devices & Environment -->
       <h2 class="section-title overline">Devices &amp; Environment</h2>
 
-      <div class="grid grid--4">
-        <mq-card label="Device Models" class="grid-span-3">
-          <mq-bar-chart id="chart-devices"></mq-bar-chart>
-        </mq-card>
-
-        <mq-card label="App Versions">
-          <mq-donut-chart id="chart-app-versions" class="donut-centered" period="30d"></mq-donut-chart>
-        </mq-card>
-      </div>
+      <mq-card label="Device Models">
+        <mq-bar-chart id="chart-devices"></mq-bar-chart>
+      </mq-card>
 
       <div class="grid grid--4">
         <mq-card label="OS Version">
           <mq-donut-chart id="chart-os" legend="scroll"></mq-donut-chart>
         </mq-card>
 
+        <mq-card label="App Versions">
+          <mq-donut-chart id="chart-app-versions" legend="scroll"></mq-donut-chart>
+        </mq-card>
+
         <mq-card label="Color Scheme">
           <mq-donut-chart id="chart-color-scheme"></mq-donut-chart>
         </mq-card>
+      </div>
 
+      <div class="grid grid--4">
         <mq-card label="Orientation">
           <mq-donut-chart id="chart-orientation"></mq-donut-chart>
         </mq-card>

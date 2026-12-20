@@ -17,7 +17,7 @@ class BarChartComponent extends Component {
 
   render() {
     this.#canvas = Dom.el('canvas');
-    this.#empty = Charts.emptyState(this);
+    this.#empty = Charts.emptyState();
     this.append(this.#canvas, this.#empty);
   }
 
@@ -27,6 +27,7 @@ class BarChartComponent extends Component {
     this.#canvas.hidden = isEmpty;
     this.#empty.hidden = !isEmpty;
     if (isEmpty) {
+      Charts.showEmpty(this.#empty, this, series);
       Charts.clear(this.#canvas);
       this.style.height = '';
       return;

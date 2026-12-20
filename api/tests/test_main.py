@@ -251,16 +251,17 @@ def test_get_app_version_breakdown_counts_current_version_only(client: TestClien
 
     assert response.json()["absolute"] == { "3.1.0": 10, "3.1.4": 25, "3.2.0": 74, "3.2.1": 24 }
 
-def test_get_app_version_breakdown_all_apps(client: TestClient):
-    # Versions of different apps must not mix, so they carry the app id
-    response = client.get("/analytics/app-versions/breakdown", headers={"X-API-Key": key})
+def test_get_app_version_breakdown_other_app(client: TestClient):
+    response = client.get(f"/analytics/app-versions/breakdown?app_id={OTHER_APP}", headers={"X-API-Key": key})
 
     assert response.status_code == 200
-    assert response.json()["absolute"] == {
-        "com.example.app 3.1.0": 10, "com.example.app 3.1.4": 25, "com.example.app 3.2.0": 74,
-        "com.example.app 3.2.1": 23, "com.example.other 1.4.0": 1, "com.example.other 1.4.1": 7,
-        "com.example.other 1.4.2": 28
-    }
+    assert response.json()["absolute"] == { "1.4.0": 1, "1.4.1": 7, "1.4.2": 28 }
+
+def test_get_app_version_breakdown_requires_app_id(client: TestClient):
+    # Versions of different apps must not mix
+    response = client.get("/analytics/app-versions/breakdown", headers={"X-API-Key": key})
+
+    assert response.status_code == 422
 
 def test_get_apps(client: TestClient):
     response = client.get("/analytics/apps", headers={"X-API-Key": key})

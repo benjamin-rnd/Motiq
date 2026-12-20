@@ -22,7 +22,7 @@ class DonutChartComponent extends Component {
   render() {
     this.#canvas = Dom.el('canvas');
     this.#legend = Dom.el('div', { className: 'donut-legend' });
-    this.#empty = Charts.emptyState(this);
+    this.#empty = Charts.emptyState();
     this.append(this.#canvas, this.#empty, this.#legend);
 
     if (this.getAttribute('legend') === 'scroll') {
@@ -40,6 +40,7 @@ class DonutChartComponent extends Component {
     this.#legend.hidden = isEmpty;
     this.#empty.hidden = !isEmpty;
     if (isEmpty) {
+      Charts.showEmpty(this.#empty, this, series);
       Charts.clear(this.#canvas);
       return;
     }

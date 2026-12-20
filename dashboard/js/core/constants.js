@@ -112,5 +112,6 @@ const CHART_EMPTY_LABEL = 'No data yet';
 
 // Labels the API sends in lowercase that need a special spelling
 const LABEL_OVERRIDES = {
-  wifi: 'WiFi',
+  wifi:       'WiFi',
+  voice_over: 'VoiceOver',
 };

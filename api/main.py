@@ -58,6 +58,7 @@ def check_health(key: str = Depends(verify_api_key)):
     return {"status": "ok", "version": VERSION}
 
 AppId = Annotated[str | None, Query(min_length=1, description="Only count events of this app")]
+RequiredAppId = Annotated[str, Query(min_length=1, description="Only count events of this app")]
 
 # The reference time for all time windows. A dependency, so tests can fix it.
 def get_now() -> datetime:
@@ -92,7 +93,7 @@ def get_device_breakdown(app_id: AppId = None, db: Session = Depends(get_readonl
     return crud.get_property_breakdown(db, "device_model", app_id)
 
 @app.get("/analytics/app-versions/breakdown", status_code=status.HTTP_200_OK)
-def get_app_version_breakdown(now: Now, app_id: AppId = None, db: Session = Depends(get_readonly_db), key: str = Depends(verify_api_key)):
+def get_app_version_breakdown(now: Now, app_id: RequiredAppId, db: Session = Depends(get_readonly_db), key: str = Depends(verify_api_key)):
     return crud.get_app_version_breakdown(db, now, app_id)
 
 @app.get("/analytics/environment/breakdown", status_code=status.HTTP_200_OK)

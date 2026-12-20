@@ -208,25 +208,22 @@ def get_accessbility_features(db: Session, app_id: str | None = None) -> dict[st
 
     return {"absolute": absolute,
             "percentage": percentages}
-def get_app_version_breakdown(db: Session, now: datetime, app_id: str | None = None) -> dict[str, dict[str, int | float]]:
+def get_app_version_breakdown(db: Session, now: datetime, app_id: str) -> dict[str, dict[str, int | float]]:
     # Unlike the other breakdowns, every user counts once: with the version of their last
     # app_launched. Only users active in the last 30 days count, so users who stopped using
-    # the app do not keep old versions alive. Without app_id the versions of different apps
-    # would mix, so they are prefixed with the app ("com.example.app 3.2.0").
+    # the app do not keep old versions alive. Versions only make sense for one app, so
+    # app_id is required.
     rows = db.execute(
-        text(f"""
+        text("""
             SELECT app_version, count(*) AS total
             FROM (
                 SELECT
-                    CASE WHEN :app_id IS NULL AND app_id IS NOT NULL
-                        THEN app_id || ' ' || json_extract(properties, "$.app_version")
-                        ELSE json_extract(properties, "$.app_version")
-                    END AS app_version,
-                    ROW_NUMBER() OVER (PARTITION BY user_id, app_id ORDER BY timestamp DESC) AS recency
+                    json_extract(properties, "$.app_version") AS app_version,
+                    ROW_NUMBER() OVER (PARTITION BY user_id ORDER BY timestamp DESC) AS recency
                 FROM events
                 WHERE event_name = "app_launched"
                 AND timestamp >= :since
-                AND {APP_FILTER}
+                AND app_id = :app_id
             )
             WHERE recency = 1
             GROUP BY app_version

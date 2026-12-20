@@ -62,18 +62,30 @@ const Charts = (() => {
     drawn.delete(canvas);
   }
 
-  // The text a chart component shows instead of a chart without data:
-  // its empty attribute, or CHART_EMPTY_LABEL. Starts hidden.
-  function emptyState(component) {
-    const text = component.getAttribute('empty') ?? CHART_EMPTY_LABEL;
-    const element = Dom.el('p', { className: 'chart-empty', text });
+  // The element a chart component shows instead of a chart without data.
+  // Starts hidden; showEmpty fills in its text.
+  function emptyState() {
+    const element = Dom.el('p', { className: 'chart-empty' });
     element.hidden = true;
     return element;
+  }
+
+  // Shows the empty state of a component for an empty series, with the
+  // series' own text (see emptySeries), the component's empty attribute,
+  // or CHART_EMPTY_LABEL
+  function showEmpty(element, component, series) {
+    element.textContent = series.empty ?? component.getAttribute('empty') ?? CHART_EMPTY_LABEL;
   }
 
   // True for a series with nothing to show
   function isEmpty({ labels }) {
     return labels.length === 0;
+  }
+
+  // A series without data that explains why, e.g. when data only exists
+  // for a single app: Charts.emptySeries('Select an app to see …')
+  function emptySeries(text) {
+    return { labels: [], values: [], absolutes: [], empty: text };
   }
 
   Events.on(EVENTS.themeChanged, () => {
@@ -121,5 +133,5 @@ const Charts = (() => {
     };
   }
 
-  return { palette, paletteCssVars, themeColors, draw, clear, emptyState, isEmpty, series, newestVersionFirst, percentTooltip };
+  return { palette, paletteCssVars, themeColors, draw, clear, emptyState, showEmpty, isEmpty, emptySeries, series, newestVersionFirst, percentTooltip };
 })();

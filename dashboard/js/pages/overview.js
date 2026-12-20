@@ -1,6 +1,10 @@
 // Overview page (index.html): fetches the analytics and passes them to the
 // components declared in the page's HTML, by their ids.
 
+// App versions only make sense for one app (see Apps), so the card stays
+// empty while all apps are selected
+const APP_VERSIONS_SELECT_APP = 'Select an app in the title to see its versions';
+
 // Shown in this order, with these labels
 const NEW_VS_RETURNING_LABELS = {
   returning_users: 'Returning',
@@ -9,13 +13,14 @@ const NEW_VS_RETURNING_LABELS = {
 
 Page.start({
   async load() {
+    const forOneApp = Apps.selected() !== null;
     const [users, sessions, nvr7, nvr30, devices, appVersions, environment] = await Promise.all([
       Api.get(ENDPOINTS.activeUsers),
       Api.get(ENDPOINTS.sessionsSummary),
       Api.get(ENDPOINTS.newVsReturning(PERIODS['7d'].days)),
       Api.get(ENDPOINTS.newVsReturning(PERIODS['30d'].days)),
       Api.get(ENDPOINTS.devices),
-      Api.get(ENDPOINTS.appVersions),
+      forOneApp ? Api.get(ENDPOINTS.appVersions) : null,
       Api.get(ENDPOINTS.environment),
     ]);
 
@@ -37,7 +42,9 @@ Page.start({
     // MARK: Devices & Environment
     // Sorted by share, so the most common entries come first
     Dom.setData('chart-devices',       Charts.series(devices, { sort: true }));
-    Dom.setData('chart-app-versions',  Charts.series(appVersions, { sort: Charts.newestVersionFirst }));
+    Dom.setData('chart-app-versions',  forOneApp
+      ? Charts.series(appVersions, { sort: Charts.newestVersionFirst })
+      : Charts.emptySeries(APP_VERSIONS_SELECT_APP));
     Dom.setData('chart-os',            Charts.series(environment.os_version, { sort: true }));
     Dom.setData('chart-color-scheme',  Charts.series(environment.color_scheme, { label: Format.label }));
     Dom.setData('chart-orientation',   Charts.series(environment.orientation, { label: Format.label }));
