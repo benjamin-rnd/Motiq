@@ -20,7 +20,7 @@ API (run from `api/`; Python 3.14, managed with `uv`):
 uv sync                                                   # install deps (incl. dev group)
 uv run uvicorn main:app --host 127.0.0.1 --port 8000      # run server
 uv run pytest tests/                                      # all tests (what CI runs, with --locked)
-uv run pytest tests/test_main.py::test_get_dau_mau_success  # single test
+uv run pytest tests/test_users.py::test_get_dau_mau_success  # single test
 uv run python seed_dev_db.py                              # WIPES database.db and fills it with sample data
 ```
 
