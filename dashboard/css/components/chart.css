@@ -1,6 +1,6 @@
 /* MARK: Empty state
   Shown by a chart component instead of its chart while there is no data
-   (see Charts.emptyState). */
+  (see Charts.emptyState). */
 .chart-empty {
   display: flex;
   align-items: center;
@@ -26,7 +26,7 @@ mq-donut-chart .chart-empty {
     <span class="donut-caption">Last 7 days</span>
    </mq-donut-chart> */
 /* Fills its share of the card, with donut and legend centered in it.
-   Several donuts in one card share the width evenly. */
+  Several donuts in one card share the width evenly. */
 mq-donut-chart {
   display: flex;
   flex-direction: column;

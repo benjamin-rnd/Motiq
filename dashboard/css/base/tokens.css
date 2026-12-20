@@ -1,7 +1,7 @@
 /* Design tokens: the single source for colors, sizes and timings.
   Components use these variables instead of literal values, so a change
   here applies everywhere. JavaScript reads some of them too (chart
-   colors, --font, --donut-size), so charts follow the same tokens. */
+  colors, --font, --donut-size), so charts follow the same tokens. */
 
 /* MARK: Light theme (default) */
 :root {
@@ -27,7 +27,7 @@
 
   /* Chart palette. Charts use the colors in order: a chart with two
     series gets --chart-1 and --chart-2. Add or remove entries freely,
-     charts read as many as are defined (see Charts.palette). */
+    charts read as many as are defined (see Charts.palette). */
   --chart-1: #4a90d9;
   --chart-2: #f5c842;
   --chart-3: #5cbd8a;

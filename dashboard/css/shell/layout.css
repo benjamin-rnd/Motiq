@@ -38,7 +38,7 @@ body {
 
 /* MARK: Grid */
 /* Equal columns whose cards share the height of the tallest one:
-   <div class="grid grid--4">…cards…</div> */
+  <div class="grid grid--4">…cards…</div> */
 .grid {
   display: grid;
   grid-template-columns: repeat(var(--grid-columns, 1), 1fr);
