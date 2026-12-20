@@ -20,7 +20,7 @@ API (run from `api/`; Python 3.14, managed with `uv`):
 uv sync                                                   # install deps (incl. dev group)
 uv run uvicorn main:app --host 127.0.0.1 --port 8000      # run server
 uv run pytest tests/                                      # all tests (what CI runs, with --locked)
-uv run pytest tests/test_main.py::test_get_dau_mau_success  # single test
+uv run pytest tests/test_users.py::test_get_dau_mau_success  # single test
 uv run python seed_dev_db.py                              # WIPES database.db and fills it with sample data
 ```
 
@@ -29,7 +29,13 @@ uv run python seed_dev_db.py                              # WIPES database.db an
 
 SDK: the package imports UIKit, so it builds only for iOS. Use Xcode or `xcodebuild` with an iOS Simulator destination, not plain `swift build` on macOS. `sdk/Tests` holds only a placeholder test.
 
-Dashboard: copy `dashboard/config.js.example` to `dashboard/config.js` (gitignored) and set `apiKey`/`baseUrl`. Then open `index.html` directly from disk. The API's CORS config allows only origin `null` (a `file://` page) and only `GET` with the `X-API-Key` header, so serving the dashboard from an HTTP origin needs a CORS change.
+Dashboard: open `index.html` directly from disk. Base URL and API key are entered in the settings dialog (gear icon) and kept in `localStorage`. As an optional default, copy `dashboard/config.js.example` to `dashboard/config.js` (gitignored) and set `apiKey`/`baseUrl`. A saved setting overrides `config.js`, and a setting saved with its default value is removed from `localStorage`, so `config.js` applies again. The dialog's connection test calls `GET /health`. The API's CORS config allows only origin `null` (a `file://` page) and only `GET` with the `X-API-Key` header, so serving the dashboard from an HTTP origin needs a CORS change.
+
+Dashboard code: `dashboard/README.md` describes the structure and how to add cards, pages and components. Key constraints:
+- **Classic scripts only:** pages opened from `file://` cannot load ES modules. Each JS file defines one global, and `index.html` sets the load order.
+- **Components:** pages are built from light-DOM custom elements (`mq-*`) that take data through `setData()`.
+- **Selected app:** `Apps` (`js/core/apps.js`) keeps the app chosen in the topbar's switcher, and `Api.get` appends it as `app_id` automatically.
+- **Where values live:** visual values go in `css/base/tokens.css`. Repeated or configurable values go in `js/core/constants.js`.
 
 ## Architecture
 
@@ -43,9 +49,10 @@ Dashboard: copy `dashboard/config.js.example` to `dashboard/config.js` (gitignor
 
 **Event storage:** `properties` is stored as a JSON **string** (`json.dumps` in `crud.create_event`). Queries in `crud.py` use SQLite's `json_extract`/`json_each` and SQLite date functions (`datetime('now', ...)`) on ISO-8601 timestamp strings. Analytics depend on SDK-defined conventions:
 - **Breakdowns:** device, OS, color scheme, orientation, connectivity and accessibility come from the `app_launched` event's properties. The SDK sets these in `Motiq+Tracking.swift` `trackAppLaunch()`. Changing a property name requires changing both sides.
+- **App versions:** `GET /analytics/app-versions/breakdown` differs from the other breakdowns: each user active in the last 30 days counts once, with the `app_version` of their latest `app_launched`. It requires `app_id`, since versions of different apps must not mix; the dashboard shows an empty state while all apps are selected.
 - **Session duration:** computed per `session_id` as the time from `app_launched` to `app_backgrounded`.
 - **Users:** `user_id` is the device's IDFV, and "users" means distinct `user_id`.
-- **Cross-app mode:** `app_id` is set only when the SDK runs in `.crossApp(appId:)` mode.
+- **Cross-app mode:** `app_id` is set only when the SDK runs in `.crossApp(appId:)` mode. Every `/analytics/*` endpoint takes an optional `?app_id=` query parameter, applied in `crud.py` through the bound `APP_FILTER` fragment. Without it, the analytics cover all apps, including events with a `NULL` `app_id`. `GET /analytics/apps` lists the distinct non-null app ids for the dashboard's app switcher.
 
 **SDK (`sdk/Sources/Motiq/`):** `Motiq` is a singleton `actor`, split into extensions by concern (API, Batching, Device, Persistence, Queue, Session, Tracking). The public `configure`/`track` are `nonisolated` and hop into the actor with `Task {}`. How the queue flushes:
 - **Triggers:** a flush happens at `batchSize` or after `flushIntervalSeconds`.
@@ -53,4 +60,6 @@ Dashboard: copy `dashboard/config.js.example` to `dashboard/config.js` (gitignor
 - **4xx failures:** the batch is dropped.
 - **`debugMode`:** the batch is dumped to the console instead of sent.
 
-**Tests (`api/conftest.py`):** these use a session-scoped SQLite file at `api/tests/mock.db`. `tests/seed.py` seeds it once per session; the seed deletes all events first and generates data relative to "now". Both `get_db` and `get_readonly_db` are overridden to use this session. `tests/seed.py` is also reused by `seed_dev_db.py` for local dev data.
+**Time windows:** analytics never use SQLite's `'now'`. The reference time comes from the `main.get_now` dependency and is passed to `crud`, which computes window bounds in Python in the stored ISO-8601 format, so comparisons are exact to the second.
+
+**Tests (`api/conftest.py`):** these use a session-scoped SQLite file at `api/tests/mock.db`. `tests/seed.py` seeds it once per session; the seed deletes all events first. It generates ~16k events for two apps from a fixed random seed, relative to `seed.FIXED_NOW`, and `get_now` is overridden with the same value, so expected numbers do not depend on the time of day. Changing the generator changes those numbers. Both `get_db` and `get_readonly_db` are overridden to use this session. `tests/seed.py` is also reused by `seed_dev_db.py` for local dev data, relative to the current time.

@@ -1,0 +1,81 @@
+/* MARK: Field: a label above its control */
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1-5);
+}
+
+.field-label {
+  font-size: var(--text-md);
+  color: var(--text-secondary);
+}
+
+/* MARK: Input and select */
+.input {
+  width: 100%;
+  height: var(--control-height);
+  padding: 0 var(--space-2-5);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--bg);
+  color: var(--text-primary);
+  font: inherit;
+}
+
+/* An input with a button beside it */
+.input-group {
+  display: flex;
+  gap: var(--space-1-5);
+}
+
+/* MARK: Segmented control */
+/* Radio buttons styled as one control:
+  <div class="segmented"><label><input type="radio" /><span>…</span></label>…</div> */
+.segmented {
+  display: flex;
+  padding: var(--space-0-5);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+}
+
+.segmented label {
+  flex: 1;
+}
+
+.segmented input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.segmented span {
+  display: block;
+  padding: 5px 0;
+  border-radius: var(--radius-sm);
+  text-align: center;
+  font-size: var(--text-md);
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: background var(--duration-fast);
+}
+
+.segmented input:checked + span {
+  background: var(--active-bg);
+  color: var(--text-primary);
+  font-weight: var(--weight-medium);
+}
+
+/* MARK: Status message */
+/* A short message next to a control, e.g. the result of a test */
+.status-message {
+  font-size: var(--text-sm);
+  color: var(--text-secondary);
+}
+
+.status-message.is-ok {
+  color: var(--success);
+}
+
+.status-message.is-error {
+  color: var(--danger);
+}

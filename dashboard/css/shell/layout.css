@@ -1,0 +1,51 @@
+/* MARK: App shell
+  Every page has the same frame:
+
+  <body>
+    <mq-sidebar active="…"></mq-sidebar>
+    <div class="main-wrapper">
+      <mq-topbar></mq-topbar>
+      <main class="content">…page content…</main>
+    </div>
+  </body>
+
+  The sidebar stays in the flow, so the main area follows its width
+  (including the collapse animation) without any JavaScript. */
+body {
+  display: flex;
+}
+
+.main-wrapper {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+
+.content {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  gap: var(--gap);
+  padding: var(--gap);
+}
+
+/* MARK: Page sections */
+/* <h2 class="section-title overline">…</h2> above a group of cards */
+.section-title {
+  margin-bottom: calc(-1 * var(--space-1));
+}
+
+/* MARK: Grid */
+/* Equal columns whose cards share the height of the tallest one:
+  <div class="grid grid--4">…cards…</div> */
+.grid {
+  display: grid;
+  grid-template-columns: repeat(var(--grid-columns, 1), 1fr);
+  gap: var(--gap);
+  align-items: stretch;
+}
+
+.grid--2 { --grid-columns: 2; }
+.grid--3 { --grid-columns: 3; }
+.grid--4 { --grid-columns: 4; }

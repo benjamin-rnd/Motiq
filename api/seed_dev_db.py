@@ -1,3 +1,5 @@
+from datetime import datetime, timezone
+
 from database import SessionLocal, Base, engine
 import orm_models
 from tests.seed import seed
@@ -6,7 +8,7 @@ def seedDB():
     Base.metadata.create_all(bind=engine)
     db = SessionLocal()
     try:
-        seed(db)
+        seed(db, datetime.now(timezone.utc))
         print("Done.")
     finally:
         db.close()

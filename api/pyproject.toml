@@ -1,6 +1,6 @@
 [project]
 name = "Motiq-API"
-version = "0.1.0"
+version = "0.0.0"
 requires-python = ">=3.14.6"
 dependencies = [
     "fastapi>=0.165.1",

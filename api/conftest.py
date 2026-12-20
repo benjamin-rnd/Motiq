@@ -6,7 +6,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
 from database import Base, get_db, get_readonly_db
-from main import app
+from main import app, get_now
 from tests import seed
 
 MOCK_DB = Path(__file__).parent / "tests" / "mock.db"
@@ -44,12 +44,13 @@ def client(db, readonly_db):
 
     app.dependency_overrides[get_db] = override_get_db
     app.dependency_overrides[get_readonly_db] = override_get_readonly_db
+    app.dependency_overrides[get_now] = lambda: seed.FIXED_NOW
     yield TestClient(app)
     app.dependency_overrides.clear()
 
 @pytest.fixture(scope="session", autouse=True)
 def seed_database(db):
-    seed.seed(db)
+    seed.seed(db, seed.FIXED_NOW)
 
 @pytest.fixture
 def event_batch_payload():

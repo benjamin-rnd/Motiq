@@ -1,0 +1,90 @@
+/* MARK: Sidebar (<mq-sidebar>) */
+mq-sidebar {
+  position: sticky;
+  top: 0;
+  align-self: flex-start;
+  flex-shrink: 0;
+  width: var(--sidebar-width);
+  height: 100vh;
+  overflow: hidden;
+  border-right: 1px solid var(--border);
+  background: var(--bg-sidebar);
+  transition: width var(--duration-medium) ease;
+}
+
+mq-sidebar[collapsed] {
+  width: var(--sidebar-width-collapsed);
+}
+
+.sidebar-nav {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: var(--space-2);
+  gap: var(--space-0-5);
+}
+
+.sidebar-toggle {
+  align-self: flex-start;
+  margin-bottom: var(--space-2);
+}
+
+/* MARK: Navigation */
+.nav-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0-5);
+}
+
+/* Pinned to the bottom of the sidebar */
+.nav-list--bottom {
+  margin-top: auto;
+}
+
+.nav-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2-5);
+  padding: 7px var(--space-2);
+  border-radius: var(--radius-control);
+  color: var(--text-primary);
+  white-space: nowrap;
+  transition: background var(--duration-fast);
+  cursor: pointer;
+}
+
+/* Entries that open a dialog are buttons styled like the links */
+button.nav-item {
+  width: 100%;
+  border: none;
+  background: none;
+  font: inherit;
+  text-align: left;
+}
+
+.nav-item:hover {
+  background: var(--active-bg);
+}
+
+.nav-item.active {
+  background: var(--active-bg);
+  font-weight: var(--weight-medium);
+}
+
+/* Pages that do not exist yet */
+.nav-item.disabled {
+  opacity: 0.35;
+  cursor: default;
+  pointer-events: none;
+}
+
+.nav-label {
+  font-size: 13.5px;
+  opacity: 1;
+  transition: opacity var(--duration-fast);
+}
+
+mq-sidebar[collapsed] .nav-label {
+  opacity: 0;
+  pointer-events: none;
+}

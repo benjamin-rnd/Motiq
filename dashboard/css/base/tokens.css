@@ -1,0 +1,98 @@
+/* Design tokens: the single source for colors, sizes and timings.
+  Components use these variables instead of literal values, so a change
+  here applies everywhere. JavaScript reads some of them too (chart
+  colors, --font, --donut-size), so charts follow the same tokens. */
+
+/* MARK: Light theme (default) */
+:root {
+  /* Surfaces and lines */
+  --bg: #fbfbfb;
+  --bg-sidebar: #fbfbfb;
+  --border: #e6e6e6;
+  --active-bg: #e6e6e6;
+
+  /* Text */
+  --text-primary: #000000;
+  --text-secondary: #535353;
+
+  /* Accents and states */
+  --accent: #4a90d9;
+  --success: #3a9d6a;
+  --danger: #d64545;
+  --shadow-overlay: 0 12px 40px rgba(0, 0, 0, 0.18);
+  --shadow-menu: 0 8px 28px rgba(0, 0, 0, 0.14);
+  /* Translucent, like the pull-down menus on iOS (blurred behind) */
+  --bg-menu: color-mix(in srgb, var(--bg) 82%, transparent);
+  --backdrop: rgba(0, 0, 0, 0.35);
+
+  /* Chart palette. Charts use the colors in order: a chart with two
+    series gets --chart-1 and --chart-2. Add or remove entries freely,
+    charts read as many as are defined (see Charts.palette). */
+  --chart-1: #4a90d9;
+  --chart-2: #f5c842;
+  --chart-3: #5cbd8a;
+  --chart-4: #e8734a;
+  --chart-5: #a06cd5;
+  --chart-6: #e05c7a;
+  --chart-7: #4bbfc9;
+
+  /* Typography */
+  --font: 'Inter', system-ui, -apple-system, sans-serif;
+  --text-xs: 11px;
+  --text-sm: 12px;
+  --text-md: 13px;
+  --text-base: 14px;
+  --text-lg: 16px;
+  --text-xl: 20px;
+  --text-2xl: 28px;
+  --weight-medium: 500;
+  --weight-semibold: 600;
+
+  /* Spacing scale (the number is the multiple of 4px) */
+  --space-0-5: 2px;
+  --space-1: 4px;
+  --space-1-5: 6px;
+  --space-2: 8px;
+  --space-2-5: 10px;
+  --space-3: 12px;
+  --space-3-5: 14px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --gap: var(--space-3);
+
+  /* Radii */
+  --radius-sm: 5px;
+  --radius-md: 6px;
+  --radius-control: 7px;
+  --radius: 10px;
+
+  /* Sizes */
+  --sidebar-width: 200px;
+  --sidebar-width-collapsed: 56px;
+  --topbar-height: 48px;
+  --control-height: 32px;
+  --icon-size: 20px;
+  --icon-size-sm: 16px;
+  --donut-size: 120px;
+  --chart-empty-height: 96px; /* a bar chart without data */
+  --dialog-width: 440px;
+  --menu-min-width: 220px;
+  --menu-max-height: 320px;
+  --menu-offset: 6px;   /* gap between a menu and what opened it */
+  --menu-blur: 20px;
+
+  /* Motion */
+  --duration-fast: 0.15s;
+  --duration-medium: 0.2s;
+}
+
+/* MARK: Dark theme */
+[data-theme="dark"] {
+  --bg: #141414;
+  --bg-sidebar: #1a1a1a;
+  --border: #2a2a2a;
+  --active-bg: #2a2a2a;
+  --text-primary: #f0f0f0;
+  --text-secondary: #888888;
+  --shadow-menu: 0 8px 28px rgba(0, 0, 0, 0.5);
+}

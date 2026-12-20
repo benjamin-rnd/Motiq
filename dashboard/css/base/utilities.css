@@ -1,0 +1,46 @@
+/* Small, reusable building blocks that are not components of their own */
+
+/* MARK: Icons */
+/* Icons are monochrome SVGs, recolored to match the theme */
+.icon {
+  width: var(--icon-size);
+  height: var(--icon-size);
+  flex-shrink: 0;
+  display: block;
+  filter: brightness(0);
+}
+
+[data-theme="dark"] .icon {
+  filter: brightness(0) invert(1);
+}
+
+/* MARK: Typography */
+/* Small uppercase heading, used for page sections and dialog sections */
+.overline {
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-secondary);
+}
+
+.text-secondary {
+  color: var(--text-secondary);
+}
+
+/* MARK: Links */
+.link {
+  color: var(--accent);
+}
+
+.link:hover {
+  text-decoration: underline;
+}
+
+/* MARK: Focus */
+.input:focus-visible,
+.btn:focus-visible,
+.segmented input:focus-visible + span {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}

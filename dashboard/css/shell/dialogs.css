@@ -1,0 +1,58 @@
+/* The dialog components only hold their <dialog>, so they take no space */
+mq-settings-dialog,
+mq-about-dialog {
+  display: contents;
+}
+
+/* MARK: Settings dialog */
+.connection-test {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2-5);
+}
+
+/* MARK: About dialog */
+.about-title {
+  font-size: var(--text-xl);
+  font-weight: var(--weight-semibold);
+  letter-spacing: -0.3px;
+}
+
+.about-tagline {
+  margin: var(--space-1) 0 var(--space-4);
+  font-size: var(--text-md);
+  color: var(--text-secondary);
+}
+
+.about-details {
+  gap: var(--space-2);
+}
+
+.about-details div {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-4);
+  font-size: var(--text-md);
+}
+
+.about-details dt {
+  color: var(--text-secondary);
+}
+
+.about-details dd {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.about-links {
+  gap: var(--space-1-5);
+  font-size: var(--text-md);
+}
+
+.about-legal {
+  font-size: var(--text-sm);
+  color: var(--text-secondary);
+}
