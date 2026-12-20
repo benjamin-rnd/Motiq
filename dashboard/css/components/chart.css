@@ -1,5 +1,5 @@
 /* MARK: Empty state
-   Shown by a chart component instead of its chart while there is no data
+  Shown by a chart component instead of its chart while there is no data
    (see Charts.emptyState). */
 .chart-empty {
   display: flex;
@@ -18,12 +18,12 @@ mq-donut-chart .chart-empty {
 }
 
 /* MARK: Donut chart (<mq-donut-chart>)
-   A donut with its legend below and an optional period caption:
+  A donut with its legend below and an optional period caption:
 
-   <mq-donut-chart legend="scroll" period="7d">
-     <canvas></canvas>
-     <div class="donut-legend">…</div>
-     <span class="donut-caption">Last 7 days</span>
+  <mq-donut-chart legend="scroll" period="7d">
+    <canvas></canvas>
+    <div class="donut-legend">…</div>
+    <span class="donut-caption">Last 7 days</span>
    </mq-donut-chart> */
 /* Fills its share of the card, with donut and legend centered in it.
    Several donuts in one card share the width evenly. */
@@ -71,11 +71,10 @@ mq-donut-chart canvas {
   color: var(--text-secondary);
 }
 
-/* legend="scroll": for legends that may hold many entries (e.g. OS
-   versions). Its zero base height keeps it from growing the grid row; it
-   then fills the space the other cards in the row provide. Entries flow
-   into two columns, and the legend scrolls only when even that is not
-   enough. */
+/* legend="scroll": for legends that may hold many entries (e.g. OS versions). 
+  Its zero base height keeps it from growing the grid row; it then fills 
+  the space the other cards in the row provide. Entries flow into two
+  columns, and the legend scrolls only when even that is not enough. */
 .donut-legend--scroll {
   display: grid;
   grid-template-columns: repeat(2, max-content);
@@ -96,9 +95,9 @@ mq-donut-chart canvas {
 }
 
 /* MARK: Bar chart (<mq-bar-chart>)
-   A horizontal bar chart that fills the card's width. Its height follows
-   the number of bars and is set when it renders. Without data it keeps a
-   fixed height for its empty state. */
+  A horizontal bar chart that fills the card's width. Its height follows
+  the number of bars and is set when it renders. Without data it keeps a
+  fixed height for its empty state. */
 mq-bar-chart {
   display: block;
   position: relative;

@@ -1,7 +1,7 @@
 /* MARK: Stat (<mq-stat>)
-   One big number, optionally with a period suffix ("7d") that shows the
-   full period ("Last 7 days") as a tooltip. Several stats in one card
-   sit side by side and stay as tall as a single one. */
+  One big number, optionally with a period suffix ("7d") that shows the
+  full period ("Last 7 days") as a tooltip. Several stats in one card
+  sit side by side and stay as tall as a single one. */
 mq-stat {
   display: flex;
   align-items: baseline;

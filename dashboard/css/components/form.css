@@ -30,7 +30,7 @@
 
 /* MARK: Segmented control */
 /* Radio buttons styled as one control:
-   <div class="segmented"><label><input type="radio" /><span>…</span></label>…</div> */
+  <div class="segmented"><label><input type="radio" /><span>…</span></label>…</div> */
 .segmented {
   display: flex;
   padding: var(--space-0-5);

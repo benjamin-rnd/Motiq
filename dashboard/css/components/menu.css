@@ -1,14 +1,14 @@
 /* MARK: Menu
-   A small pull-down menu, opened as a popover by a button. The opener
-   positions it (it sets top and left); entries are buttons with a check
-   mark in front that shows only on the checked one:
+  A small pull-down menu, opened as a popover by a button. The opener
+  positions it (it sets top and left); entries are buttons with a check
+  mark in front that shows only on the checked one:
 
-   <div class="menu" popover role="menu">
-     <button class="menu-item" role="menuitemradio" aria-checked="true">
-       <img class="icon" …check…> <span class="menu-item-label">…</span>
-     </button>
-     <div class="menu-separator" role="separator"></div>
-     …
+  <div class="menu" popover role="menu">
+    <button class="menu-item" role="menuitemradio" aria-checked="true">
+      <img class="icon" …check…> <span class="menu-item-label">…</span>
+    </button>
+    <div class="menu-separator" role="separator"></div>
+    …
    </div> */
 .menu {
   position: fixed;

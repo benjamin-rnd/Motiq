@@ -1,16 +1,16 @@
 /* MARK: App shell
-   Every page has the same frame:
+  Every page has the same frame:
 
-   <body>
-     <mq-sidebar active="…"></mq-sidebar>
-     <div class="main-wrapper">
-       <mq-topbar></mq-topbar>
-       <main class="content">…page content…</main>
-     </div>
-   </body>
+  <body>
+    <mq-sidebar active="…"></mq-sidebar>
+    <div class="main-wrapper">
+      <mq-topbar></mq-topbar>
+      <main class="content">…page content…</main>
+    </div>
+  </body>
 
-   The sidebar stays in the flow, so the main area follows its width
-   (including the collapse animation) without any JavaScript. */
+  The sidebar stays in the flow, so the main area follows its width
+  (including the collapse animation) without any JavaScript. */
 body {
   display: flex;
 }

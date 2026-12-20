@@ -1,14 +1,14 @@
 /* MARK: Dialog
-   A modal <dialog> made of sections, each separated by a line:
+  A modal <dialog> made of sections, each separated by a line:
 
-   <dialog class="dialog">
-     <h2 class="dialog-title">…</h2>
-     <section class="dialog-section">
-       <h3 class="dialog-section-title overline">…</h3>
-       …
-     </section>
-     <div class="dialog-actions">…buttons…</div>
-   </dialog> */
+  <dialog class="dialog">
+    <h2 class="dialog-title">…</h2>
+    <section class="dialog-section">
+      <h3 class="dialog-section-title overline">…</h3>
+      …
+    </section>
+    <div class="dialog-actions">…buttons…</div>
+  </dialog> */
 .dialog {
   margin: auto;
   width: min(var(--dialog-width), calc(100vw - 32px));

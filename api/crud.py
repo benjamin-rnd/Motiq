@@ -31,9 +31,6 @@ def create_event(db: Session, event_batch: EventBatch):
 # MARK: Read
 APP_FILTER = "(:app_id IS NULL OR app_id = :app_id)"
 
-# Time windows are computed in Python and passed as parameters. Their bounds use the
-# same ISO-8601 format as the stored timestamps ("2026-06-15T14:00:00Z"), so the string
-# comparison in SQL is exact to the second.
 def _days_ago(now: datetime, days: int) -> str:
     return (now - timedelta(days=days)).astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
@@ -208,11 +205,8 @@ def get_accessbility_features(db: Session, app_id: str | None = None) -> dict[st
 
     return {"absolute": absolute,
             "percentage": percentages}
+
 def get_app_version_breakdown(db: Session, now: datetime, app_id: str) -> dict[str, dict[str, int | float]]:
-    # Unlike the other breakdowns, every user counts once: with the version of their last
-    # app_launched. Only users active in the last 30 days count, so users who stopped using
-    # the app do not keep old versions alive. Versions only make sense for one app, so
-    # app_id is required.
     rows = db.execute(
         text("""
             SELECT app_version, count(*) AS total

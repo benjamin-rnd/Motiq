@@ -44,7 +44,6 @@ def client(db, readonly_db):
 
     app.dependency_overrides[get_db] = override_get_db
     app.dependency_overrides[get_readonly_db] = override_get_readonly_db
-    # The seed data is generated relative to FIXED_NOW, so the analytics must use it too
     app.dependency_overrides[get_now] = lambda: seed.FIXED_NOW
     yield TestClient(app)
     app.dependency_overrides.clear()

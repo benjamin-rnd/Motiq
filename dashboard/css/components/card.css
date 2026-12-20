@@ -1,13 +1,13 @@
 /* MARK: Card (<mq-card>)
-   The basic box of the dashboard. Rendered by js/components/card.js as:
+  The basic box of the dashboard. Rendered by js/components/card.js as:
 
-   <mq-card label="…">
-     <span class="card-label">…</span>
-     <div class="card-body">…the card's children…</div>
-   </mq-card>
+  <mq-card label="…">
+    <span class="card-label">…</span>
+    <div class="card-body">…the card's children…</div>
+  </mq-card>
 
-   The card is a column, so in a grid row that stretches its cards, the
-   body grows into the extra height (scrolling donut legends use that). */
+  The card is a column, so in a grid row that stretches its cards, the
+  body grows into the extra height (scrolling donut legends use that). */
 mq-card {
   display: flex;
   flex-direction: column;

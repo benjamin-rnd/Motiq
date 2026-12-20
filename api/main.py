@@ -60,7 +60,6 @@ def check_health(key: str = Depends(verify_api_key)):
 AppId = Annotated[str | None, Query(min_length=1, description="Only count events of this app")]
 RequiredAppId = Annotated[str, Query(min_length=1, description="Only count events of this app")]
 
-# The reference time for all time windows. A dependency, so tests can fix it.
 def get_now() -> datetime:
     return datetime.now(timezone.utc)
 

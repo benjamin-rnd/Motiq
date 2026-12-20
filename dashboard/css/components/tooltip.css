@@ -1,6 +1,6 @@
 /* MARK: Tooltip
-   Any element with a data-tooltip attribute and the .has-tooltip class
-   shows that text below itself on hover. */
+  Any element with a data-tooltip attribute and the .has-tooltip class
+  shows that text below itself on hover. */
 .has-tooltip {
   position: relative;
   cursor: default;
