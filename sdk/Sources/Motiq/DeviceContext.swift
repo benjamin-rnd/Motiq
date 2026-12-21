@@ -30,14 +30,15 @@ struct DeviceContext: Sendable {
     @MainActor
     static func current() -> DeviceContext {
         let device = UIDevice.current
+        let scene = activeWindowScene()
 
         return DeviceContext(
             userID: device.identifierForVendor?.uuidString ?? "Unknown",
             deviceModel: currentDeviceModel(),
             osVersion: device.systemVersion,
             appVersion: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "Unknown",
-            colorScheme: currentTraitCollection().userInterfaceStyle == .dark ? "dark" : "light",
-            orientation: device.orientation.isLandscape ? "landscape" : "portrait",
+            colorScheme: (scene?.traitCollection ?? UITraitCollection.current).userInterfaceStyle == .dark ? "dark" : "light",
+            orientation: orientation(of: scene),
             accessibilityFeatures: currentAccessibilityFeatures()
         )
     }
@@ -50,10 +51,17 @@ struct DeviceContext: Sendable {
     }
 
     @MainActor
-    private static func currentTraitCollection() -> UITraitCollection {
+    private static func activeWindowScene() -> UIWindowScene? {
         let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
-        let scene = scenes.first { $0.activationState == .foregroundActive } ?? scenes.first
-        return scene?.traitCollection ?? UITraitCollection.current
+        return scenes.first { $0.activationState == .foregroundActive } ?? scenes.first
+    }
+
+    @MainActor
+    private static func orientation(of scene: UIWindowScene?) -> String {
+        guard let orientation = scene?.effectiveGeometry.interfaceOrientation, orientation != .unknown else {
+            return "Unknown"
+        }
+        return orientation.isLandscape ? "landscape" : "portrait"
     }
 
     @MainActor

@@ -30,17 +30,26 @@ extension Motiq {
             MainActor.assumeIsolated { self?.handleWillEnterForeground() }
         }
 
-        lifecycleObservers.withLockUnchecked { $0 = [background, foreground] }
+        let active = center.addObserver(
+            forName: UIApplication.didBecomeActiveNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.handleDidBecomeActive() }
+        }
+
+        lifecycleObservers.withLockUnchecked { $0 = [background, foreground, active] }
     }
 
     @MainActor
-    func trackInitialAppLaunch() {
+    func scheduleInitialAppLaunch() {
         let timestamp = Date()
-        let (sessionID, context) = state.withLock { ($0.sessionID, $0.deviceContext) }
+        state.withLock { state in
+            state.pendingInitialLaunch = PendingLaunch(timestamp: timestamp, sessionID: state.sessionID)
+        }
 
-        Task { [weak self] in
-            await self?.connectivity.waitForFirstPath(timeout: Self.firstPathTimeout)
-            self?.trackAppLaunch(context: context, timestamp: timestamp, sessionID: sessionID)
+        if UIApplication.shared.applicationState == .active {
+            handleDidBecomeActive()
         }
     }
 
@@ -72,6 +81,23 @@ extension Motiq {
     }
 
     @MainActor
+    private func handleDidBecomeActive() {
+        let context = DeviceContext.current()
+        let launch: PendingLaunch? = state.withLock { state in
+            guard let launch = state.pendingInitialLaunch else { return nil }
+            state.pendingInitialLaunch = nil
+            state.deviceContext = context
+            return launch
+        }
+        guard let launch else { return }
+
+        Task { [weak self] in
+            await self?.connectivity.waitForFirstPath(timeout: Self.firstPathTimeout)
+            self?.trackAppLaunch(context: context, timestamp: launch.timestamp, sessionID: launch.sessionID)
+        }
+    }
+
+    @MainActor
     private func handleWillEnterForeground() {
         let context = DeviceContext.current()
         let sessionID = UUID().uuidString
@@ -79,6 +105,7 @@ extension Motiq {
         state.withLock { state in
             state.sessionID = sessionID
             state.deviceContext = context
+            state.pendingInitialLaunch = nil
         }
 
         trackAppLaunch(context: context, timestamp: Date(), sessionID: sessionID)

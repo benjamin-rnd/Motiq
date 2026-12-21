@@ -60,7 +60,7 @@ Dashboard code: `dashboard/README.md` describes the structure and how to add car
 - **Network and 5xx failures:** the batch is persisted to disk; after the next successful send, persisted events are retried in chunks and removed from disk only once delivered.
 - **4xx failures:** the batch is dropped.
 - **`debugMode`:** `DebugEventTransport` dumps the batch to the console instead of sending it.
-- **Initial `app_launched`:** recorded once the network monitor reports its first path (max 1s), with the timestamp and session id of the launch.
+- **Initial `app_launched`:** `configure` usually runs before any window scene exists, so the event waits for the first `didBecomeActiveNotification`, takes the device snapshot then, waits for the first network path (max 1s) and keeps the timestamp and session id of `configure`. If the app was launched into the background, the first `willEnterForeground` tracks `app_launched` instead. Color scheme and orientation are read from the active window scene.
 
 **Time windows:** analytics never use SQLite's `'now'`. The reference time comes from the `main.get_now` dependency and is passed to `crud`, which computes window bounds in Python in the stored ISO-8601 format, so comparisons are exact to the second.
 

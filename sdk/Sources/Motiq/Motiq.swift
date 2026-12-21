@@ -42,6 +42,12 @@ public final class Motiq: Sendable {
         var flushTimer: Task<Void, Never>?
         var flushTask: Task<Void, Never>?
         var isFlushRequested = false
+        var pendingInitialLaunch: PendingLaunch?
+    }
+
+    struct PendingLaunch: Sendable {
+        let timestamp: Date
+        let sessionID: String
     }
 
     // MARK: Shared instance
@@ -107,7 +113,7 @@ public final class Motiq: Sendable {
 
         connectivity.start()
         observeAppLifecycle()
-        trackInitialAppLaunch()
+        scheduleInitialAppLaunch()
     }
 
     private init() {
