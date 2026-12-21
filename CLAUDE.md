@@ -60,7 +60,7 @@ Dashboard code: `dashboard/README.md` describes the structure and how to add car
 - **Network and 5xx failures:** the batch is persisted to disk; after the next successful send, persisted events are retried in chunks and removed from disk only once delivered.
 - **4xx failures:** the batch is dropped.
 - **`debugMode`:** `DebugEventTransport` dumps the batch to the console instead of sending it.
-- **Initial `app_launched`:** `configure` usually runs before any window scene exists, so the event waits for the first `didBecomeActiveNotification`, takes the device snapshot then, waits for the first network path (max 1s) and keeps the timestamp and session id of `configure`. If the app was launched into the background, the first `willEnterForeground` tracks `app_launched` instead. Color scheme and orientation are read from the active window scene.
+- **`app_launched` and sessions:** tracked on `willEnterForegroundNotification`, which scene-based apps also receive on the first launch; `didBecomeActive` covers apps without scenes, and `configure` covers a scene that is already active. `State.launchState` prevents duplicates; a new session id starts only when returning from the background. Note that `applicationState` is already `.active` in `App.init`, before any scene exists, so it is not a usable signal. The device snapshot (color scheme and orientation from the active window scene) is taken at that moment; if no network path is known yet, recording waits for it (max 1s).
 
 **Time windows:** analytics never use SQLite's `'now'`. The reference time comes from the `main.get_now` dependency and is passed to `crud`, which computes window bounds in Python in the stored ISO-8601 format, so comparisons are exact to the second.
 

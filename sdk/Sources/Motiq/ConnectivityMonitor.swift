@@ -24,6 +24,10 @@ final class ConnectivityMonitor: Sendable {
         monitor.start(queue: DispatchQueue(label: "Motiq.ConnectivityMonitor"))
     }
 
+    var hasReportedPath: Bool {
+        latest.withLock { $0 != nil }
+    }
+
     func waitForFirstPath(timeout: Duration) async {
         let clock = ContinuousClock()
         let deadline = clock.now + timeout

@@ -42,33 +42,25 @@ extension Motiq {
     }
 
     @MainActor
-    func scheduleInitialAppLaunch() {
-        let timestamp = Date()
-        state.withLock { state in
-            state.pendingInitialLaunch = PendingLaunch(timestamp: timestamp, sessionID: state.sessionID)
-        }
-
-        if UIApplication.shared.applicationState == .active {
-            handleDidBecomeActive()
-        }
+    func trackAppLaunchIfAlreadyActive() {
+        let hasActiveScene = UIApplication.shared.connectedScenes.contains { $0.activationState == .foregroundActive }
+        guard hasActiveScene else { return }
+        trackAppLaunch(ifLaunchStateIn: [.awaitingFirstLaunch])
     }
 
-    private func trackAppLaunch(context: DeviceContext, timestamp: Date, sessionID: String) {
-        let properties: [String: any Sendable] = [
-            "device_model": context.deviceModel,
-            "os_version": context.osVersion,
-            "app_version": context.appVersion,
-            "color_scheme": context.colorScheme,
-            "orientation": context.orientation,
-            "connectivity": connectivity.current,
-            "accessibility_features": context.accessibilityFeatures
-        ]
+    @MainActor
+    private func handleWillEnterForeground() {
+        trackAppLaunch(ifLaunchStateIn: [.awaitingFirstLaunch, .inBackground])
+    }
 
-        record("app_launched", properties: properties, timestamp: timestamp, sessionID: sessionID)
+    @MainActor
+    private func handleDidBecomeActive() {
+        trackAppLaunch(ifLaunchStateIn: [.awaitingFirstLaunch])
     }
 
     @MainActor
     private func handleDidEnterBackground() {
+        state.withLock { $0.launchState = .inBackground }
         track("app_backgrounded")
 
         guard let flushTask = startFlush() else { return }
@@ -81,34 +73,42 @@ extension Motiq {
     }
 
     @MainActor
-    private func handleDidBecomeActive() {
-        let context = DeviceContext.current()
-        let launch: PendingLaunch? = state.withLock { state in
-            guard let launch = state.pendingInitialLaunch else { return nil }
-            state.pendingInitialLaunch = nil
-            state.deviceContext = context
-            return launch
-        }
-        guard let launch else { return }
+    private func trackAppLaunch(ifLaunchStateIn allowedStates: [LaunchState]) {
+        guard allowedStates.contains(state.withLock({ $0.launchState })) else { return }
 
-        Task { [weak self] in
-            await self?.connectivity.waitForFirstPath(timeout: Self.firstPathTimeout)
-            self?.trackAppLaunch(context: context, timestamp: launch.timestamp, sessionID: launch.sessionID)
+        let context = DeviceContext.current()
+        let timestamp = Date()
+        let sessionID = state.withLock { state in
+            if state.launchState == .inBackground {
+                state.sessionID = UUID().uuidString
+            }
+            state.launchState = .inForeground
+            state.deviceContext = context
+            return state.sessionID
+        }
+
+        if connectivity.hasReportedPath {
+            recordAppLaunch(context: context, timestamp: timestamp, sessionID: sessionID)
+        } else {
+            Task { [weak self] in
+                await self?.connectivity.waitForFirstPath(timeout: Self.firstPathTimeout)
+                self?.recordAppLaunch(context: context, timestamp: timestamp, sessionID: sessionID)
+            }
         }
     }
 
-    @MainActor
-    private func handleWillEnterForeground() {
-        let context = DeviceContext.current()
-        let sessionID = UUID().uuidString
+    private func recordAppLaunch(context: DeviceContext, timestamp: Date, sessionID: String) {
+        let properties: [String: any Sendable] = [
+            "device_model": context.deviceModel,
+            "os_version": context.osVersion,
+            "app_version": context.appVersion,
+            "color_scheme": context.colorScheme,
+            "orientation": context.orientation,
+            "connectivity": connectivity.current,
+            "accessibility_features": context.accessibilityFeatures
+        ]
 
-        state.withLock { state in
-            state.sessionID = sessionID
-            state.deviceContext = context
-            state.pendingInitialLaunch = nil
-        }
-
-        trackAppLaunch(context: context, timestamp: Date(), sessionID: sessionID)
+        record("app_launched", properties: properties, timestamp: timestamp, sessionID: sessionID)
     }
 
 }
