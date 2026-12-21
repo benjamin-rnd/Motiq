@@ -2,141 +2,242 @@
 //  Motiq.swift
 //  Motiq
 //
-//  Created by Benjamin Arndt on 21.06.26.
-//
 
+import AnyCodable
 import Foundation
+import os
 
 /// The Motiq analytics SDK for iOS.
 ///
-/// Use ``shared`` to access the singleton instance. Call ``configure(baseURL:apiSecret:trackingMode:batchSize:flushIntervalSeconds:debugMode:)``
-/// once at app launch, then track events anywhere in your app with ``track(_:properties:)``.
+/// Configure Motiq once at app launch, then track events anywhere in your app.
+/// All methods are synchronous and can be called from any thread.
 ///
 /// ## Quick Start
 /// ```swift
-/// Motiq.shared.configure(baseURL: "https://analytics.example.com", apiSecret: "your-api-secret")
-/// Motiq.shared.track("button_tapped", properties: ["screen": "home", "variant": "A"])
+/// // In your @main App's init
+/// Motiq.configure(.init(
+///     baseURL: URL(string: "https://analytics.example.com")!,
+///     apiSecret: "your-api-secret"
+/// ))
+///
+/// // Anywhere
+/// Motiq.shared.track("button_tapped", properties: ["screen": "home"])
 /// ```
-public actor Motiq {
-    
-    /// The shared Motiq instance. Use this to access all SDK functionality.
-    public static let shared = Motiq()
-    
-    var isEnabled: Bool = true
-    var queue: [Event] = []
-    var sessionID: String = ""
-    var isFlushTimerRunning: Bool = false
-    var flushTask: Task<Void, Never>?
-    var isFlushing: Bool = false
-    
-    var cachedIDFV: String = ""
-    var cachedOSVersion: String = ""
-    var cachedOrientation: String = ""
-    var cachedEnabledAccessibilityFeatures: [String] = []
-    
-    var baseURL: URL?
-    var apiSecret: String = ""
-    var trackingMode: TrackingMode = .singleApp
-    var batchSize: Int = 10
-    var flushIntervalSeconds: Int = 45
-    var debugMode: Bool = true
+public final class Motiq: Sendable {
 
-    private init() {}
-    
-    /// Controls whether the SDK actively tracks and flushes events.
-    /// Set to `false` to pause all tracking - no events will be queued or sent to the
-    /// backend until re-enabled. Useful for suppressing analytics during testing.
-    ///
-    /// Defaults to `true`.
-    ///
-    /// ## Example
-    /// ```swift
-    /// // Disable tracking
-    /// Motiq.shared.setEnabled(false)
-    ///
-    /// // Re-enable later
-    /// Motiq.shared.setEnabled(true)
-    /// ```
-    public func setEnabled(_ enabled: Bool) {
-        isEnabled = enabled
+    static let logger = Logger(subsystem: "Motiq", category: "Motiq")
+
+    let configuration: Configuration?
+    let transport: any EventTransport
+    let store: QueueStore
+    let connectivity: ConnectivityMonitor
+    let state: OSAllocatedUnfairLock<State>
+    let lifecycleObservers = OSAllocatedUnfairLock<[any NSObjectProtocol]>(uncheckedState: [])
+
+    struct State: Sendable {
+        var isEnabled = true
+        var sessionID = UUID().uuidString
+        var deviceContext: DeviceContext
+        var queue: [Event] = []
+        var flushTimer: Task<Void, Never>?
+        var flushTask: Task<Void, Never>?
+        var isFlushRequested = false
     }
-    
-    /// Configures the Motiq SDK with the given settings.
+
+    // MARK: Shared instance
+
+    private static let configuredShared = OSAllocatedUnfairLock<Motiq?>(initialState: nil)
+    private static let unconfiguredShared = Motiq()
+    private static let didWarnUnconfigured = OSAllocatedUnfairLock(initialState: false)
+
+    /// The single Motiq instance, created by ``configure(_:)``.
     ///
-    /// Call this once at app launch (in your app entry point), before tracking any events.
-    /// Wraps async initialization internally - no `await` needed.
+    /// Before ``configure(_:)`` is called, this returns a placeholder that drops all events
+    /// and logs a warning once.
+    public static var shared: Motiq {
+        configuredShared.withLock { $0 } ?? unconfiguredShared
+    }
+
+    /// Configures Motiq and creates the ``shared`` instance.
     ///
-    /// - Parameters:
-    ///   - baseURL: The base URL of your self-hosted Motiq backend (e.g. `"https://analytics.example.com"`).
-    ///   - apiSecret: The secret used to sign requests sent to your Motiq backend.
-    ///     Never transmitted over the network - used locally to generate an HMAC-SHA256 signature
-    ///     sent as the `X-Signature` HTTP header on every request.
-    ///   - trackingMode: Controls whether events are attributed to a single app or shared
-    ///     across multiple apps on the same Motiq instance. Defaults to `.singleApp`.
-    ///     Pass `.crossApp(appId:)` with a stable identifier (e.g. your Bundle ID) to enable
-    ///     cross-app analytics. The `appId` is only included in event payloads when this mode is active.
-    ///   - batchSize: The maximum number of events collected before a flush is triggered.
-    ///     Defaults to `10`. Lower values reduce data loss on crash; higher values reduce network overhead.
-    ///   - flushIntervalSeconds: How often (in seconds) the SDK automatically flushes
-    ///     queued events to the backend, regardless of batch size. Defaults to `60`.
-    ///   - debugMode: When `true`, the SDK prints detailed logs to the console and outputs
-    ///     event batches via `dump()` instead of sending them to the backend. Useful during
-    ///     development to inspect payloads without polluting your analytics data. Disable in production.
-    ///
-    /// - Note: To disable Motiq entirely at runtime (e.g. for testing), call ``setEnabled(_:)`` with `false`.
-    ///
-    /// - Important: Must be called before any call to ``track(_:properties:)``.
-    ///   Calling `track` before `configure` will result in events being silently dropped.
+    /// Call this once at app launch, e.g. in your `@main` App's `init`, before tracking any events.
+    /// Events tracked before this call are dropped. Further calls are ignored with a warning, so
+    /// there is never more than one instance tracking app lifecycle events.
     ///
     /// ## Example
     /// ```swift
-    /// // your @main App struct
-    /// Motiq.shared.configure(
-    ///     baseURL: "https://analytics.example.com",
+    /// Motiq.configure(.init(
+    ///     baseURL: URL(string: "https://analytics.example.com")!,
     ///     apiSecret: "your-api-secret",
     ///     trackingMode: .crossApp(appId: "com.example.MyApp"),
     ///     batchSize: 20,
-    ///     flushIntervalSeconds: 60,
+    ///     flushInterval: .seconds(60),
     ///     debugMode: false
-    /// )
-    ///  ```
-    public nonisolated func configure(baseURL: String, apiSecret: String, trackingMode: TrackingMode = .singleApp, batchSize: Int = 10, flushIntervalSeconds: Int = 60, debugMode: Bool) {
-        Task {
-            await internalConfigure(baseURL: baseURL, apiSecret: apiSecret, trackingMode: trackingMode, batchSize: batchSize, flushIntervalSeconds: flushIntervalSeconds, debugMode: debugMode)
+    /// ))
+    /// ```
+    @MainActor
+    public static func configure(_ configuration: Configuration) {
+        guard configuredShared.withLock({ $0 }) == nil else {
+            logger.warning("Motiq.configure(_:) was called more than once; the call is ignored.")
+            return
+        }
+
+        let transport: any EventTransport = configuration.debugMode
+            ? DebugEventTransport()
+            : HTTPEventTransport(configuration: configuration)
+
+        let motiq = Motiq(
+            configuration: configuration,
+            transport: transport,
+            store: QueueStore(),
+            deviceContext: .current()
+        )
+        configuredShared.withLock { $0 = motiq }
+    }
+
+    // MARK: Initialization
+
+    @MainActor
+    init(configuration: Configuration, transport: any EventTransport, store: QueueStore, deviceContext: DeviceContext) {
+        self.configuration = configuration
+        self.transport = transport
+        self.store = store
+        self.connectivity = ConnectivityMonitor()
+        self.state = OSAllocatedUnfairLock(initialState: State(deviceContext: deviceContext))
+
+        connectivity.start()
+        observeAppLifecycle()
+        trackInitialAppLaunch()
+    }
+
+    private init() {
+        self.configuration = nil
+        self.transport = DebugEventTransport()
+        self.store = QueueStore()
+        self.connectivity = ConnectivityMonitor()
+        self.state = OSAllocatedUnfairLock(initialState: State(deviceContext: .unknown))
+    }
+
+    deinit {
+        state.withLock { $0.flushTimer?.cancel() }
+        lifecycleObservers.withLockUnchecked { observers in
+            observers.forEach { NotificationCenter.default.removeObserver($0) }
         }
     }
-    
-    func internalConfigure(baseURL: String, apiSecret: String, trackingMode: TrackingMode, batchSize: Int, flushIntervalSeconds: Int, debugMode: Bool) async {
-        self.baseURL = baseURL.hasSuffix("/") ? URL(string: String(baseURL.dropLast())) : URL(string: baseURL)
-        self.apiSecret = apiSecret
-        self.trackingMode = trackingMode
-        self.batchSize = batchSize
-        self.flushIntervalSeconds = flushIntervalSeconds
-        self.debugMode = debugMode
-        
-        sessionID = generateNewSessionID()
-        self.cachedIDFV = await getIDFV()
-        self.cachedOSVersion = await getOSVersion()
-        self.cachedOrientation = await getOrientation()
-        self.cachedEnabledAccessibilityFeatures = await getEnabledAccessibilityFeatures()
-        
-        trackAppLaunch()
-        setupAppLifecycleObservers()
+
+    // MARK: Public API
+
+    /// Whether events are currently recorded. Defaults to `true`.
+    public var isEnabled: Bool {
+        state.withLock { $0.isEnabled }
     }
-    
-    /// Controls whether events are attributed to a single app or across multiple apps
-    /// on the same Motiq instance.
-    public enum TrackingMode: Sendable {
-        
-        /// Tracks events for this app only. This is the default.
-        case singleApp
-        
-        /// Tracks events across multiple apps sharing the same Motiq backend.
-        /// The provided `appId` (e.g. your Bundle ID) is included in every event payload
-        /// and stored in the database, allowing cross-app analysis.
-        ///
-        /// - Parameter appId: A stable identifier for this app, typically the Bundle ID.
-        case crossApp(appId: String)
+
+    /// Pauses or resumes tracking.
+    ///
+    /// While disabled, ``track(_:properties:)`` drops every event, including the automatic
+    /// `app_launched` and `app_backgrounded` events. Events queued before disabling are still sent.
+    /// The change applies immediately: an event tracked after `setEnabled(false)` returns is
+    /// always dropped.
+    ///
+    /// ## Example
+    /// ```swift
+    /// Motiq.shared.setEnabled(false)
+    /// ```
+    public func setEnabled(_ enabled: Bool) {
+        state.withLock { $0.isEnabled = enabled }
     }
-    
+
+    /// Tracks a named event with optional custom properties.
+    ///
+    /// The event is queued synchronously and sent automatically, either when the batch size
+    /// is reached or when the flush interval expires.
+    ///
+    /// - Parameters:
+    ///   - name: The name of the event (e.g. `"button_tapped"`, `"purchase_completed"`).
+    ///     Past-tense names are recommended for consistency.
+    ///   - properties: Additional metadata to attach to the event. Defaults to `[:]`.
+    ///
+    /// - Note: Has no effect while Motiq is disabled via ``setEnabled(_:)``.
+    ///
+    /// ## Example
+    /// ```swift
+    /// Motiq.shared.track("button_tapped", properties: ["screen": "home", "variant": "A"])
+    /// ```
+    public func track(_ name: String, properties: [String: any Sendable] = [:]) {
+        record(name, properties: properties)
+    }
+
+    /// Sends all queued events now instead of waiting for the batch size or flush interval.
+    public func flush() {
+        startFlush()
+    }
+
+    // MARK: Recording
+
+    private enum RecordResult: Sendable {
+        case queued
+        case batchFull
+        case disabled
+    }
+
+    func record(
+        _ name: String,
+        properties: [String: any Sendable],
+        timestamp: Date = Date(),
+        sessionID fixedSessionID: String? = nil
+    ) {
+        guard let configuration else {
+            Self.warnUnconfigured()
+            return
+        }
+
+        let codableProperties = properties.mapValues { AnyCodable($0) }
+        let timestampString = timestamp.ISO8601Format()
+        let appID = configuration.trackingMode.appID
+        let batchSize = configuration.effectiveBatchSize
+
+        let (userID, currentSessionID) = state.withLock { ($0.deviceContext.userID, $0.sessionID) }
+        let event = Event(
+            name: name,
+            userID: userID,
+            sessionID: fixedSessionID ?? currentSessionID,
+            appID: appID,
+            timestamp: timestampString,
+            properties: codableProperties
+        )
+
+        let result: RecordResult = state.withLock { state in
+            guard state.isEnabled else { return .disabled }
+
+            state.queue.append(event)
+
+            if state.queue.count >= batchSize {
+                return .batchFull
+            }
+            if state.flushTimer == nil, state.flushTask == nil {
+                state.flushTimer = makeFlushTimer()
+            }
+            return .queued
+        }
+
+        switch result {
+        case .queued:
+            break
+        case .batchFull:
+            startFlush()
+        case .disabled:
+            Self.logger.debug("Motiq is disabled, dropped event \(name, privacy: .public)")
+        }
+    }
+
+    private static func warnUnconfigured() {
+        let shouldWarn = didWarnUnconfigured.withLock { didWarn in
+            defer { didWarn = true }
+            return !didWarn
+        }
+        if shouldWarn {
+            logger.warning("Motiq.shared was used before Motiq.configure(_:); events are dropped.")
+        }
+    }
+
 }
