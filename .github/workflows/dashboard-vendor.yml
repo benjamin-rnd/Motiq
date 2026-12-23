@@ -1,0 +1,48 @@
+name: Dashboard Vendor Sync
+
+# Dependabot only bumps the version in dashboard/package.json. This workflow
+# commits the matching Chart.js files to the same pull request.
+on:
+  pull_request:
+    paths:
+      - dashboard/package.json
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    name: Sync Chart.js
+    runs-on: ubuntu-latest
+    # Pull requests from forks get a read-only token and cannot be pushed to
+    if: github.event.pull_request.head.repo.full_name == github.repository
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.head_ref }}
+
+      - name: Copy Chart.js from the npm package
+        run: |
+          version=$(jq -er '.dependencies["chart.js"]' dashboard/package.json)
+          tarball=$(cd "$RUNNER_TEMP" && npm pack --silent "chart.js@$version")
+          tar -xzf "$RUNNER_TEMP/$tarball" -C "$RUNNER_TEMP"
+          cp "$RUNNER_TEMP/package/dist/chart.umd.js" "$RUNNER_TEMP/package/LICENSE.md" dashboard/vendor/chart.js/
+
+      # "[dependabot skip]" lets Dependabot keep rebasing the pull request
+      # although it contains a commit from someone else
+      - name: Commit changes
+        run: |
+          git add dashboard/vendor/chart.js
+          if git diff --cached --quiet; then
+            echo "Chart.js is already up to date."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Update vendored Chart.js [dependabot skip]"
+          git push

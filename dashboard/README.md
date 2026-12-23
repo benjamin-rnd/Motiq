@@ -1,12 +1,14 @@
 # Motiq dashboard
 
-A static page with no build step: open `index.html` directly from disk. Chart.js comes from a CDN.
+A static page with no build step: open `index.html` directly from disk. Chart.js is included in `vendor/`, so the page loads nothing from third parties.
 
 ## Structure
 
 ```
 index.html              Overview page: its layout, made of components
 config.js.example       Optional default connection (copy to config.js)
+package.json            Pins the Chart.js version for Dependabot (nothing to install)
+vendor/                 Third-party libraries, copied unchanged from their npm packages
 assets/                 Fonts and icons
 css/
   main.css              Entry stylesheet: imports all others, in order
@@ -27,6 +29,10 @@ Pages opened from `file://` cannot load ES modules, so every file is a classic `
 
 1. Run right away in `<head>`: `config.js`, `constants.js`, `events.js`, `settings.js` and `theme.js`. The theme is applied before the page renders.
 2. Run with `defer`, in order: Chart.js, the other core modules, components, shell, and the page's own script last.
+
+### Updating Chart.js
+
+Dependabot bumps the version in `package.json`. The `dashboard-vendor.yml` workflow then commits the matching files to `vendor/chart.js/` in the same pull request. For a manual update, change the version in `package.json` and open a pull request from a branch of this repository. Do not edit the files in `vendor/` by hand.
 
 ## Design system
 
