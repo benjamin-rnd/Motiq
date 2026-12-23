@@ -3,16 +3,16 @@ name = "Motiq-API"
 version = "0.0.0"
 requires-python = ">=3.14.6"
 dependencies = [
-    "fastapi>=0.165.1",
+    "fastapi>=0.166.0",
     "pydantic>=2.14.4",
     "python-dotenv>=1.2.4",
-    "sqlalchemy>=2.1.9",
-    "uvicorn>=0.55.0",
+    "sqlalchemy>=2.1.10",
+    "uvicorn>=0.56.0",
 ]
 
 [dependency-groups]
 dev = [
-    "httpx2>=2.18.0",
+    "httpx2>=2.18.1",
     "pytest>=9.2.0",
 ]
 
