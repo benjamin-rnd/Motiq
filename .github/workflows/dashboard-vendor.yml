@@ -11,7 +11,6 @@ concurrency:
 
 permissions:
   contents: write
-  actions: write
 
 jobs:
   sync:
@@ -32,9 +31,6 @@ jobs:
           cp "$RUNNER_TEMP/package/dist/chart.umd.js" "$RUNNER_TEMP/package/LICENSE.md" dashboard/vendor/chart.js/
 
       - name: Commit changes
-        env:
-          GH_TOKEN: ${{ github.token }}
-          BRANCH: ${{ github.head_ref }}
         run: |
           git add dashboard/vendor/chart.js
           if git diff --cached --quiet; then
@@ -45,4 +41,3 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git commit -m "Update vendored Chart.js [dependabot skip]"
           git push
-          gh workflow run api-ci.yml --ref "$BRANCH"
