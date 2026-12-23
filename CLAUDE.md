@@ -8,7 +8,7 @@ Motiq is a self-hosted, privacy-friendly analytics system for iOS apps. There ar
 
 - `sdk/`: Swift package (iOS 16+, Swift 6 language mode) that apps embed to track events. Its `Package.swift` and `Package.resolved` are at the repo root, because SwiftPM cannot load a Git dependency from a subdirectory; the targets point into `sdk/` via `path`
 - `api/`: FastAPI + SQLite server that receives events and serves aggregated analytics
-- `dashboard/`: static HTML/CSS/vanilla JS page (Chart.js from CDN, no build step) that reads the analytics endpoints
+- `dashboard/`: static HTML/CSS/vanilla JS page (Chart.js vendored, no build step) that reads the analytics endpoints
 
 ## Commands
 
@@ -33,6 +33,7 @@ Dashboard: open `index.html` directly from disk. Base URL and API key are entere
 
 Dashboard code: `dashboard/README.md` describes the structure and how to add cards, pages and components. Key constraints:
 - **Classic scripts only:** pages opened from `file://` cannot load ES modules. Each JS file defines one global, and `index.html` sets the load order.
+- **Chart.js:** `vendor/chart.js/` holds unmodified files from the npm package. `package.json` only pins the version for Dependabot, and `.github/workflows/dashboard-vendor.yml` syncs the files in pull requests that change it. Never edit them by hand, and load nothing from a CDN.
 - **Components:** pages are built from light-DOM custom elements (`mq-*`) that take data through `setData()`.
 - **Selected app:** `Apps` (`js/core/apps.js`) keeps the app chosen in the topbar's switcher, and `Api.get` appends it as `app_id` automatically.
 - **Where values live:** visual values go in `css/base/tokens.css`. Repeated or configurable values go in `js/core/constants.js`.

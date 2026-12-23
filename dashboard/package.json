@@ -1,0 +1,8 @@
+{
+  "name": "motiq-dashboard",
+  "private": true,
+  "description": "Only pins the versions of the libraries in vendor/ for Dependabot. Nothing needs to be installed.",
+  "dependencies": {
+    "chart.js": "4.4.0"
+  }
+}
