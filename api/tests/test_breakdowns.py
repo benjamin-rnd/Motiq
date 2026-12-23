@@ -9,7 +9,7 @@ from tests.helpers import iso, key
 from tests.seed import FIXED_NOW, MAIN_APP, OTHER_APP
 
 def test_get_device_breakdown(client: TestClient):
-    response = client.get(f"/analytics/devices/breakdown?app_id={MAIN_APP}", headers={"X-API-Key": key})
+    response = client.get(f"/v1/analytics/devices/breakdown?app_id={MAIN_APP}", headers={"X-API-Key": key})
 
     assert response.status_code == 200
     assert response.json()["absolute"] == {
@@ -46,7 +46,7 @@ def test_get_device_breakdown(client: TestClient):
     }
 
 def test_get_environment_breakdown(client: TestClient):
-    response = client.get(f"/analytics/environment/breakdown?app_id={MAIN_APP}", headers={"X-API-Key": key})
+    response = client.get(f"/v1/analytics/environment/breakdown?app_id={MAIN_APP}", headers={"X-API-Key": key})
 
     assert response.status_code == 200
     assert response.json()["os_version"]["absolute"] == {
@@ -69,7 +69,7 @@ def test_get_environment_breakdown(client: TestClient):
     }
 
 def test_get_environment_breakdown_other_app(client: TestClient):
-    response = client.get(f"/analytics/environment/breakdown?app_id={OTHER_APP}", headers={"X-API-Key": key})
+    response = client.get(f"/v1/analytics/environment/breakdown?app_id={OTHER_APP}", headers={"X-API-Key": key})
 
     assert response.status_code == 200
     assert response.json()["color_scheme"]["absolute"] == { "dark": 21, "light": 19 }
@@ -78,7 +78,7 @@ def test_get_environment_breakdown_other_app(client: TestClient):
     }
 
 def test_get_app_version_breakdown(client: TestClient):
-    response = client.get(f"/analytics/app-versions/breakdown?app_id={MAIN_APP}", headers={"X-API-Key": key})
+    response = client.get(f"/v1/analytics/app-versions/breakdown?app_id={MAIN_APP}", headers={"X-API-Key": key})
 
     assert response.status_code == 200
     assert response.json()["absolute"] == { "3.1.0": 10, "3.1.4": 25, "3.2.0": 74, "3.2.1": 23 }
@@ -92,7 +92,7 @@ def test_get_app_version_breakdown_counts_current_version_only(client: TestClien
             app_id=MAIN_APP, timestamp=iso(moment), properties=json.dumps({"app_version": version})))
     db.commit()
 
-    response = client.get(f"/analytics/app-versions/breakdown?app_id={MAIN_APP}", headers={"X-API-Key": key})
+    response = client.get(f"/v1/analytics/app-versions/breakdown?app_id={MAIN_APP}", headers={"X-API-Key": key})
 
     # teardown
     db.execute(text(f"DELETE FROM events WHERE user_id = '{test_placeholder}'"))
@@ -101,12 +101,12 @@ def test_get_app_version_breakdown_counts_current_version_only(client: TestClien
     assert response.json()["absolute"] == { "3.1.0": 10, "3.1.4": 25, "3.2.0": 74, "3.2.1": 24 }
 
 def test_get_app_version_breakdown_other_app(client: TestClient):
-    response = client.get(f"/analytics/app-versions/breakdown?app_id={OTHER_APP}", headers={"X-API-Key": key})
+    response = client.get(f"/v1/analytics/app-versions/breakdown?app_id={OTHER_APP}", headers={"X-API-Key": key})
 
     assert response.status_code == 200
     assert response.json()["absolute"] == { "1.4.0": 1, "1.4.1": 7, "1.4.2": 28 }
 
 def test_get_app_version_breakdown_requires_app_id(client: TestClient):
-    response = client.get("/analytics/app-versions/breakdown", headers={"X-API-Key": key})
+    response = client.get("/v1/analytics/app-versions/breakdown", headers={"X-API-Key": key})
 
     assert response.status_code == 422
