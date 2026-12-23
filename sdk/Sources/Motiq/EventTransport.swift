@@ -22,7 +22,7 @@ struct HTTPEventTransport: EventTransport {
     let apiSecret: String
 
     init(configuration: Motiq.Configuration) {
-        self.endpoint = configuration.baseURL.appending(path: "events/batch")
+        self.endpoint = configuration.baseURL.appending(path: "v1/events/batch")
         self.apiSecret = configuration.apiSecret
     }
 

@@ -30,17 +30,20 @@ const NAV_ITEMS = [
 const ICON_DIR = 'assets/icons';
 
 // MARK: API
+// Version of the API this dashboard is written for
+const API_PREFIX = '/v1';
+
 // Api.get adds the selected app (?app_id=…) to every analytics endpoint,
-// so the paths here stay free of it
+// so the paths here stay free of it. /health is the only unversioned one.
 const ENDPOINTS = {
   health:          '/health',
-  apps:            '/analytics/apps',
-  activeUsers:     '/analytics/users/active',
-  sessionsSummary: '/analytics/sessions/summary',
-  newVsReturning:  (days) => `/analytics/users/new-vs-returning?days=${days}`,
-  devices:         '/analytics/devices/breakdown',
-  appVersions:     '/analytics/app-versions/breakdown',
-  environment:     '/analytics/environment/breakdown',
+  apps:            `${API_PREFIX}/analytics/apps`,
+  activeUsers:     `${API_PREFIX}/analytics/users/active`,
+  sessionsSummary: `${API_PREFIX}/analytics/sessions/summary`,
+  newVsReturning:  (days) => `${API_PREFIX}/analytics/users/new-vs-returning?days=${days}`,
+  devices:         `${API_PREFIX}/analytics/devices/breakdown`,
+  appVersions:     `${API_PREFIX}/analytics/app-versions/breakdown`,
+  environment:     `${API_PREFIX}/analytics/environment/breakdown`,
 };
 
 const CONNECTION_TIMEOUT_MS = 5000;

@@ -4,7 +4,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Annotated
 
-from fastapi import FastAPI, Request, Depends, HTTPException, Query, status
+from fastapi import APIRouter, FastAPI, Request, Depends, HTTPException, Query, status
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.orm import Session
 
@@ -30,8 +30,10 @@ app.add_middleware(
     allow_headers=["X-API-Key"],
 )
 
+v1 = APIRouter(prefix="/v1")
+
 # MARK: POST
-@app.post("/events/batch", status_code=status.HTTP_201_CREATED)
+@v1.post("/events/batch", status_code=status.HTTP_201_CREATED)
 async def add_event_batch(request: Request, batch: EventBatch, db: Session = Depends(get_db)):
     timestamp = request.headers.get("X-Timestamp")
     signature = request.headers.get("X-Signature")
@@ -65,20 +67,20 @@ def get_now() -> datetime:
 
 Now = Annotated[datetime, Depends(get_now)]
 
-@app.get("/analytics/apps", status_code=status.HTTP_200_OK)
+@v1.get("/analytics/apps", status_code=status.HTTP_200_OK)
 def get_apps(db: Session = Depends(get_readonly_db), key: str = Depends(verify_api_key)):
     return {"apps": crud.get_all_app_ids(db)}
 
-@app.get("/analytics/users/active", status_code=status.HTTP_200_OK)
+@v1.get("/analytics/users/active", status_code=status.HTTP_200_OK)
 def get_dau_mau(now: Now, app_id: AppId = None, db: Session = Depends(get_readonly_db), key: str = Depends(verify_api_key)):
     return {"dau": crud.get_daily_active_users(db, now, app_id),
             "mau": crud.get_monthly_active_users(db, now, app_id)}
 
-@app.get("/analytics/users/new-vs-returning", status_code=status.HTTP_200_OK)
+@v1.get("/analytics/users/new-vs-returning", status_code=status.HTTP_200_OK)
 def get_new_vs_returning_users(days: int, now: Now, app_id: AppId = None, db: Session = Depends(get_readonly_db), key: str = Depends(verify_api_key)):
     return crud.get_new_vs_returning_users(db, days, now, app_id)
 
-@app.get("/analytics/sessions/summary", status_code=status.HTTP_200_OK)
+@v1.get("/analytics/sessions/summary", status_code=status.HTTP_200_OK)
 def get_session_summary(now: Now, app_id: AppId = None, db: Session = Depends(get_readonly_db), key: str = Depends(verify_api_key)):
     return {
         "sessions_today": crud.get_sessions_today(db, now, app_id),
@@ -87,15 +89,15 @@ def get_session_summary(now: Now, app_id: AppId = None, db: Session = Depends(ge
         "avg_duration_per_session_30d": crud.get_avg_duration_per_session(db, 30, now, app_id)
     }
 
-@app.get("/analytics/devices/breakdown", status_code=status.HTTP_200_OK)
+@v1.get("/analytics/devices/breakdown", status_code=status.HTTP_200_OK)
 def get_device_breakdown(app_id: AppId = None, db: Session = Depends(get_readonly_db), key: str = Depends(verify_api_key)):
     return crud.get_property_breakdown(db, "device_model", app_id)
 
-@app.get("/analytics/app-versions/breakdown", status_code=status.HTTP_200_OK)
+@v1.get("/analytics/app-versions/breakdown", status_code=status.HTTP_200_OK)
 def get_app_version_breakdown(now: Now, app_id: RequiredAppId, db: Session = Depends(get_readonly_db), key: str = Depends(verify_api_key)):
     return crud.get_app_version_breakdown(db, now, app_id)
 
-@app.get("/analytics/environment/breakdown", status_code=status.HTTP_200_OK)
+@v1.get("/analytics/environment/breakdown", status_code=status.HTTP_200_OK)
 def get_environment_breakdown(app_id: AppId = None, db: Session = Depends(get_readonly_db), key: str = Depends(verify_api_key)):
     return {
         "os_version": crud.get_property_breakdown(db, "os_version", app_id),
@@ -104,3 +106,5 @@ def get_environment_breakdown(app_id: AppId = None, db: Session = Depends(get_re
         "connectivity": crud.get_property_breakdown(db, "connectivity", app_id),
         "accessibility_features": crud.get_accessbility_features(db, app_id)
     }
+
+app.include_router(v1)

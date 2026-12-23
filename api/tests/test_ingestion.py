@@ -14,7 +14,7 @@ def test_post_add_event_batch_success(client: TestClient, db, event_batch_payloa
     signature = generate_hmac_signature(timestamp, payload_bytes)
 
     response = client.post(
-        "/events/batch", 
+        "/v1/events/batch", 
         headers={
             "X-Timestamp": timestamp,
             "X-Signature": signature
@@ -42,7 +42,7 @@ def test_post_add_event_batch_invalid_signature(client: TestClient, db, event_ba
     signature = "this is a wrong signature"
 
     response = client.post(
-        "/events/batch", 
+        "/v1/events/batch", 
         headers={
             "X-Timestamp": timestamp,
             "X-Signature": signature
@@ -60,7 +60,7 @@ def test_post_add_event_batch_missing_header_signature(client: TestClient, db, e
     timestamp = str(int(time.time()))
 
     response = client.post(
-        "/events/batch", 
+        "/v1/events/batch", 
         headers={"X-Timestamp": timestamp},
         json=event_batch_payload(test_placeholder))
 
@@ -77,7 +77,7 @@ def test_post_add_event_batch_missing_header_timestamp(client: TestClient, db, e
     signature = generate_hmac_signature(timestamp, payload_bytes)
 
     response = client.post(
-        "/events/batch", 
+        "/v1/events/batch", 
         headers={"X-Signature": signature},
         json=event_batch_payload(test_placeholder))
 
@@ -95,7 +95,7 @@ def test_post_add_event_batch_expired_timestamp(client: TestClient, db, event_ba
     signature = generate_hmac_signature(expired_timestamp, payload_bytes)
 
     response = client.post(
-        "/events/batch",
+        "/v1/events/batch",
         headers={
             "X-Timestamp": expired_timestamp,
             "X-Signature": signature
