@@ -9,7 +9,7 @@ index.html              Overview page: its layout, made of components
 config.js.example       Optional default connection (copy to config.js)
 package.json            Pins the Chart.js version for Dependabot (nothing to install)
 vendor/                 Third-party libraries, copied unchanged from their npm packages
-assets/                 Fonts and icons
+assets/                 Fonts and icons, each folder with its license
 css/
   main.css              Entry stylesheet: imports all others, in order
   base/                 Design tokens, reset, utility classes
