@@ -38,6 +38,18 @@ extension Motiq {
         /// analytics data. Defaults to `false`.
         public var debugMode: Bool
 
+        /// Creates a configuration to pass to ``Motiq/configure(_:)``.
+        ///
+        /// Only `baseURL` and `apiSecret` are required.
+        ///
+        /// - Parameters:
+        ///   - baseURL: The base URL of your self-hosted Motiq backend.
+        ///   - apiSecret: The secret used to sign requests sent to your Motiq backend.
+        ///   - trackingMode: Whether events are attributed to a single app or shared across
+        ///     multiple apps. Defaults to ``TrackingMode/singleApp``.
+        ///   - batchSize: The number of queued events that triggers a flush. Defaults to `10`.
+        ///   - flushInterval: How long queued events wait before they are flushed. Defaults to 60 seconds.
+        ///   - debugMode: Whether event batches are printed instead of being sent. Defaults to `false`.
         public init(
             baseURL: URL,
             apiSecret: String,
