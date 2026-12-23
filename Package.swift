@@ -27,11 +27,13 @@ let package = Package(
             dependencies: [
                 .product(name: "AnyCodable", package: "AnyCodable"),
                 .product(name: "DeviceKit", package: "DeviceKit")
-            ]
+            ],
+            path: "sdk/Sources/Motiq"
         ),
         .testTarget(
             name: "MotiqTests",
-            dependencies: ["Motiq"]
+            dependencies: ["Motiq"],
+            path: "sdk/Tests/MotiqTests"
         ),
     ],
     swiftLanguageModes: [.v6]

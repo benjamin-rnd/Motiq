@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Motiq is a self-hosted, privacy-friendly analytics system for iOS apps. There are three independent components in one repo, with no shared build:
 
-- `sdk/`: Swift package (iOS 16+, Swift 6 language mode) that apps embed to track events
+- `sdk/`: Swift package (iOS 16+, Swift 6 language mode) that apps embed to track events. Its `Package.swift` and `Package.resolved` are at the repo root, because SwiftPM cannot load a Git dependency from a subdirectory; the targets point into `sdk/` via `path`
 - `api/`: FastAPI + SQLite server that receives events and serves aggregated analytics
 - `dashboard/`: static HTML/CSS/vanilla JS page (Chart.js from CDN, no build step) that reads the analytics endpoints
 
@@ -27,7 +27,7 @@ uv run python seed_dev_db.py                              # WIPES database.db an
 - **Working directory matters:** the DB URL is the relative path `sqlite:///./database.db`, so the server and scripts must run from `api/`.
 - **Required env vars:** `API_KEY` and `API_SECRET` are loaded with `python-dotenv` (see `.env.example` at the repo root). Tests read them too, and CI injects them from GitHub secrets.
 
-SDK: the package imports UIKit, so it builds only for iOS. Use Xcode or `xcodebuild` with an iOS Simulator destination, not plain `swift build` on macOS. `sdk/Tests` holds only a placeholder test.
+SDK (run from the repo root): the package imports UIKit, so it builds only for iOS. Use Xcode or `xcodebuild` with an iOS Simulator destination, not plain `swift build` on macOS. `sdk/Tests` holds only a placeholder test.
 
 Dashboard: open `index.html` directly from disk. Base URL and API key are entered in the settings dialog (gear icon) and kept in `localStorage`. As an optional default, copy `dashboard/config.js.example` to `dashboard/config.js` (gitignored) and set `apiKey`/`baseUrl`. A saved setting overrides `config.js`, and a setting saved with its default value is removed from `localStorage`, so `config.js` applies again. The dialog's connection test calls `GET /health`. The API's CORS config allows only origin `null` (a `file://` page) and only `GET` with the `X-API-Key` header, so serving the dashboard from an HTTP origin needs a CORS change.
 
@@ -48,17 +48,19 @@ Dashboard code: `dashboard/README.md` describes the structure and how to add car
 **Database (`api/database.py`):** there are two engines on the same SQLite file. `get_db` is read-write and is used for ingestion. `get_readonly_db` opens the file with the `mode=ro` URI and is meant for analytics GET endpoints. The schema is created in the FastAPI lifespan via `Base.metadata.create_all`. There are no migrations.
 
 **Event storage:** `properties` is stored as a JSON **string** (`json.dumps` in `crud.create_event`). Queries in `crud.py` use SQLite's `json_extract`/`json_each` and SQLite date functions (`datetime('now', ...)`) on ISO-8601 timestamp strings. Analytics depend on SDK-defined conventions:
-- **Breakdowns:** device, OS, color scheme, orientation, connectivity and accessibility come from the `app_launched` event's properties. The SDK sets these in `Motiq+Tracking.swift` `trackAppLaunch()`. Changing a property name requires changing both sides.
+- **Breakdowns:** device, OS, color scheme, orientation, connectivity and accessibility come from the `app_launched` event's properties. The SDK sets these in `Motiq+Lifecycle.swift` `trackAppLaunch(context:timestamp:sessionID:)`. Changing a property name requires changing both sides.
 - **App versions:** `GET /analytics/app-versions/breakdown` differs from the other breakdowns: each user active in the last 30 days counts once, with the `app_version` of their latest `app_launched`. It requires `app_id`, since versions of different apps must not mix; the dashboard shows an empty state while all apps are selected.
 - **Session duration:** computed per `session_id` as the time from `app_launched` to `app_backgrounded`.
 - **Users:** `user_id` is the device's IDFV, and "users" means distinct `user_id`.
 - **Cross-app mode:** `app_id` is set only when the SDK runs in `.crossApp(appId:)` mode. Every `/analytics/*` endpoint takes an optional `?app_id=` query parameter, applied in `crud.py` through the bound `APP_FILTER` fragment. Without it, the analytics cover all apps, including events with a `NULL` `app_id`. `GET /analytics/apps` lists the distinct non-null app ids for the dashboard's app switcher.
 
-**SDK (`sdk/Sources/Motiq/`):** `Motiq` is a singleton `actor`, split into extensions by concern (API, Batching, Device, Persistence, Queue, Session, Tracking). The public `configure`/`track` are `nonisolated` and hop into the actor with `Task {}`. How the queue flushes:
-- **Triggers:** a flush happens at `batchSize` or after `flushIntervalSeconds`.
-- **Network and 5xx failures:** the batch is persisted to disk and retried after the next successful send.
+**SDK (`sdk/Sources/Motiq/`):** `Motiq` is a `final class: Sendable` whose mutable state lives in one `OSAllocatedUnfairLock<State>`. The public API (`track`, `setEnabled`, `isEnabled`, `flush`) is synchronous and callable from any thread; only sending is async. Code inside `state.withLock` must never `await`, do I/O or log. There is exactly one configured instance: `Motiq.configure(_:)` (`@MainActor`) creates it as `Motiq.shared` and ignores further calls; before that, `shared` is a placeholder that drops events. The `init` is internal and exists for injecting fakes in tests. Helpers are separate types: `HTTPEventTransport`/`DebugEventTransport` (behind `EventTransport`), `QueueStore` (persistence), `DeviceContext` (UIKit snapshot taken on the main actor), `ConnectivityMonitor` (a started `NWPathMonitor`). How the queue flushes:
+- **Triggers:** a flush happens at `batchSize`, after `flushInterval`, on `flush()`, and when the app enters the background (inside a `UIApplication` background task).
+- **Flush loop:** one loop runs at a time; it takes events out of the queue when sending, so events tracked meanwhile wait for the next batch. Only the loop touches `QueueStore`.
+- **Network and 5xx failures:** the batch is persisted to disk; after the next successful send, persisted events are retried in chunks and removed from disk only once delivered.
 - **4xx failures:** the batch is dropped.
-- **`debugMode`:** the batch is dumped to the console instead of sent.
+- **`debugMode`:** `DebugEventTransport` dumps the batch to the console instead of sending it.
+- **`app_launched` and sessions:** tracked on `willEnterForegroundNotification`, which scene-based apps also receive on the first launch; `didBecomeActive` covers apps without scenes, and `configure` covers a scene that is already active. `State.launchState` prevents duplicates; a new session id starts only when returning from the background. Note that `applicationState` is already `.active` in `App.init`, before any scene exists, so it is not a usable signal. The device snapshot (color scheme and orientation from the active window scene) is taken at that moment; if no network path is known yet, recording waits for it (max 1s).
 
 **Time windows:** analytics never use SQLite's `'now'`. The reference time comes from the `main.get_now` dependency and is passed to `crud`, which computes window bounds in Python in the stored ISO-8601 format, so comparisons are exact to the second.
 

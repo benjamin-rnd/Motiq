@@ -35,8 +35,12 @@ import Motiq
 @main
 struct MyApp: App {
   init() {
-    Motiq.shared.configure(baseURL: "https://api.your-server.com", apiSecret: "yourApiSecret",
-                           batchSize: 4, flushIntervalSeconds: 40, debugMode: false)
+    Motiq.configure(.init(
+      baseURL: URL(string: "https://api.your-server.com")!,
+      apiSecret: "yourApiSecret",
+      batchSize: 4,
+      flushInterval: .seconds(40)
+    ))
   }
 
   var body: some Scene {
@@ -70,6 +74,9 @@ After configuration, you can track custom events anywhere in your app:
 ```swift
 Motiq.shared.track("button_tapped", properties: ["button": "sign_up"])
 ```
+
+All SDK methods are synchronous and can be called from any thread, so no `Task` or `await` is needed.
+To pause tracking (e.g. during testing), call `Motiq.shared.setEnabled(false)`.
 
 Event names and properties are fully customizable - use any name and key-value pairs 
 that make sense for your app.
