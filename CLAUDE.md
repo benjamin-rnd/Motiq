@@ -27,7 +27,13 @@ uv run python seed_dev_db.py                              # WIPES database.db an
 - **Working directory matters:** the DB URL is the relative path `sqlite:///./database.db`, so the server and scripts must run from `api/`.
 - **Required env vars:** `API_KEY` and `API_SECRET` are loaded with `python-dotenv` (see `.env.example` at the repo root). Tests read them too, and CI injects them from GitHub secrets.
 
-SDK (run from the repo root): the package imports UIKit, so it builds only for iOS. Use Xcode or `xcodebuild` with an iOS Simulator destination, not plain `swift build` on macOS. `sdk/Tests` holds only a placeholder test.
+SDK (run from the repo root): the package imports UIKit, so it builds only for iOS. Use Xcode or `xcodebuild` with an iOS Simulator destination, not plain `swift build` on macOS. Run the tests with:
+
+```bash
+xcodebuild test -scheme Motiq -destination 'platform=iOS Simulator,name=iPhone 17 Pro'
+```
+
+SDK tests (`sdk/Tests/MotiqTests/`) use Swift Testing and run without a host app. There is roughly one test file per source file; `TestSupport.swift` holds the shared fakes (`FakeTransport`, `Gate`, `TemporaryStore`) and `Motiq.make`. Not covered yet: `HTTPEventTransport` and the lifecycle events.
 
 Dashboard: open `index.html` directly from disk. Base URL and API key are entered in the settings dialog (gear icon) and kept in `localStorage`. As an optional default, copy `dashboard/config.js.example` to `dashboard/config.js` (gitignored) and set `apiKey`/`baseUrl`. A saved setting overrides `config.js`, and a setting saved with its default value is removed from `localStorage`, so `config.js` applies again. The dialog's connection test calls `GET /health`. The API's CORS config allows only origin `null` (a `file://` page) and only `GET` with the `X-API-Key` header, so serving the dashboard from an HTTP origin needs a CORS change.
 
