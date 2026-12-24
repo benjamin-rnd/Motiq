@@ -88,6 +88,83 @@ struct MotiqTests {
         #expect(Set(events.map(\.sessionID)).count == 1)
     }
 
+    // MARK: Property validation
+
+    private struct Product: Sendable {
+        let id: Int
+    }
+
+    private struct Plan: Codable, Equatable, Sendable {
+        let name: String
+        let seats: Int
+    }
+
+    @Test(arguments: [Product(id: 1), Double.nan, Double.infinity, [1.0, Double.nan]] as [any Sendable])
+    func trackDropsOnlyPropertiesThatAreNotEncodable(value: any Sendable) {
+        // Arrange
+        let motiq = Motiq.make(transport: transport, store: temporary.store)
+
+        // Act
+        motiq.track("purchase", properties: ["invalid": value, "screen": "home"])
+
+        // Assert
+        #expect(motiq.queuedNames == ["purchase"])
+        #expect(queuedEvents(of: motiq).first?.properties == ["screen": "home"])
+    }
+
+    @Test
+    func trackKeepsEncodableProperties() {
+        // Arrange
+        let motiq = Motiq.make(transport: transport, store: temporary.store)
+        let properties: [String: any Sendable] = [
+            "string": "text",
+            "int": 42,
+            "double": 1.5,
+            "bool": true,
+            "list": ["a", "b"],
+            "nested": ["count": 3],
+            "date": Date(),
+            "url": URL(string: "https://example.com")!,
+            "uuid": UUID()
+        ]
+
+        // Act
+        motiq.track("event", properties: properties)
+
+        // Assert
+        #expect(queuedEvents(of: motiq).first?.properties.keys.sorted() == properties.keys.sorted())
+    }
+
+    @Test
+    func trackSupportsCustomEncodableTypes() throws {
+        // Arrange
+        let motiq = Motiq.make(transport: transport, store: temporary.store)
+
+        // Act
+        motiq.track("purchase", properties: ["plan": Plan(name: "pro", seats: 3)])
+
+        // Assert
+        let event = try #require(queuedEvents(of: motiq).first)
+        let decoded = try JSONDecoder().decode([String: Plan].self, from: JSONEncoder().encode(event.properties))
+        #expect(decoded == ["plan": Plan(name: "pro", seats: 3)])
+    }
+
+    @Test
+    func invalidPropertyDoesNotBreakTheBatch() throws {
+        // Arrange
+        let motiq = Motiq.make(transport: transport, store: temporary.store)
+        motiq.track("valid")
+        motiq.track("purchase", properties: ["product": Product(id: 1)])
+        let batch = EventBatch(events: queuedEvents(of: motiq))
+
+        // Act
+        let data = try JSONEncoder().encode(batch)
+
+        // Assert
+        let decoded = try JSONDecoder().decode(EventBatch.self, from: data)
+        #expect(decoded.events.map(\.name) == ["valid", "purchase"])
+    }
+
     // MARK: Enabling and disabling
 
     @Test
