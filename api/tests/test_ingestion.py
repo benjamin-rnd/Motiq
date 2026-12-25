@@ -105,5 +105,5 @@ def test_post_add_event_batch_expired_timestamp(client: TestClient, db, event_ba
     events = db.query(Event).filter(Event.user_id == test_placeholder).all()
 
     assert response.status_code == 401
-    assert response.json()["detail"] == "Expired timestamp"
+    assert response.json()["code"] == "timestamp_out_of_range"
     assert len(events) == 0

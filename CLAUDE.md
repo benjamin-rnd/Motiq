@@ -54,6 +54,12 @@ Dashboard code: `dashboard/README.md` describes the structure and how to add car
 - **Ingestion (`POST /v1/events/batch`):** HMAC-SHA256 over `timestamp_bytes + raw_body`, keyed with `API_SECRET`, sent in the `X-Timestamp` and `X-Signature` headers. Timestamps older than 300s are rejected. The signature covers the exact raw bytes, so tests serialize with `separators=(',', ':')` to match what `TestClient` sends. The secret never goes over the wire.
 - **Reads (`GET /v1/analytics/*`):** a static `X-API-Key` header compared to `API_KEY` (`auth.verify_api_key`).
 
+**Errors (`api/errors.py`):** every error response is `{"code": ..., "detail": ...}`; `code` is the stable identifier, `detail` is a text (a list for `validation_failed`). Raise a `MotiqError` subclass instead of `HTTPException`. All handlers go through `report_error`, which only logs for now and must never receive secrets, signatures or event contents. Constraints:
+- **Status codes:** the SDK drops a batch on 4xx and retries on 5xx, so server-side failures must stay 5xx.
+- **Signature first:** ingestion parses the body in `get_verified_batch`, after the HMAC check. A normal FastAPI body parameter would be parsed before it.
+- **Middleware order:** `register_error_handling` must run before `CORSMiddleware` is added, otherwise the dashboard cannot read 500 responses.
+- **Startup:** the server refuses to start without `API_KEY` and `API_SECRET`.
+
 **Database (`api/database.py`):** there are two engines on the same SQLite file. `get_db` is read-write and is used for ingestion. `get_readonly_db` opens the file with the `mode=ro` URI and is meant for analytics GET endpoints. The schema is created in the FastAPI lifespan via `Base.metadata.create_all`. There are no migrations.
 
 **Event storage:** `properties` is stored as a JSON **string** (`json.dumps` in `crud.create_event`). Queries in `crud.py` use SQLite's `json_extract`/`json_each` and SQLite date functions (`datetime('now', ...)`) on ISO-8601 timestamp strings. Analytics depend on SDK-defined conventions:

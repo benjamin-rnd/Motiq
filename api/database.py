@@ -7,12 +7,14 @@ READONLY_DATABASE_URL = "sqlite:///file:./database.db?mode=ro&uri=true"
 
 engine = create_engine(
     DATABASE_URL,
-    connect_args={"check_same_thread": False}
+    connect_args={"check_same_thread": False},
+    hide_parameters=True
 )
 
 readonly_engine = create_engine(
     READONLY_DATABASE_URL,
-    connect_args={"check_same_thread": False}
+    connect_args={"check_same_thread": False},
+    hide_parameters=True
 )
 
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
