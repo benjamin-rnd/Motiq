@@ -8,6 +8,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from sqlalchemy.exc import SQLAlchemyError
 from starlette.exceptions import HTTPException as StarletteHTTPException
+from starlette.requests import ClientDisconnect
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 logger = logging.getLogger("motiq.errors")
@@ -80,6 +81,10 @@ def handle_database_error(request: Request, exc: SQLAlchemyError) -> JSONRespons
     report_error(request, 500, "database_error", type(exc).__name__, exc)
     return _error_response(500, "database_error", "Database error")
 
+def handle_client_disconnect(request: Request, exc: ClientDisconnect) -> JSONResponse:
+    report_error(request, 400, "client_disconnected")
+    return _error_response(400, "client_disconnected", "Client disconnected")
+
 class UnexpectedErrorMiddleware:
     def __init__(self, app: ASGIApp):
         self.app = app
@@ -111,4 +116,5 @@ def register_error_handling(app: FastAPI):
     app.exception_handler(StarletteHTTPException)(handle_http_exception)
     app.exception_handler(RequestValidationError)(handle_validation_error)
     app.exception_handler(SQLAlchemyError)(handle_database_error)
+    app.exception_handler(ClientDisconnect)(handle_client_disconnect)
     app.add_middleware(UnexpectedErrorMiddleware)

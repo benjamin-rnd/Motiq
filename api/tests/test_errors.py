@@ -1,3 +1,4 @@
+import asyncio
 import json
 import logging
 import time
@@ -201,6 +202,41 @@ def test_errors_are_logged_without_sensitive_values(client: TestClient, caplog):
     assert "body.events.0.user_id: missing" in entry["reason"]
     assert "private value" not in messages[0]
     assert headers["X-Signature"] not in messages[0]
+
+def test_client_disconnect_is_not_reported_as_server_error(caplog):
+    # Arrange
+    scope = {
+        "type": "http",
+        "http_version": "1.1",
+        "method": "POST",
+        "scheme": "http",
+        "server": ("testserver", 80),
+        "path": BATCH_URL,
+        "root_path": "",
+        "query_string": b"",
+        "headers": [(b"x-timestamp", str(int(time.time())).encode()), (b"x-signature", b"signature")],
+    }
+    messages = iter([
+        {"type": "http.request", "body": b'{"ev', "more_body": True},
+        {"type": "http.disconnect"},
+    ])
+
+    async def receive():
+        return next(messages)
+
+    async def send(message):
+        pass
+
+    # Act
+    with caplog.at_level(logging.WARNING, logger="motiq.errors"):
+        asyncio.run(app(scope, receive, send))
+
+    # Assert
+    records = [record for record in caplog.records if record.name == "motiq.errors"]
+    assert len(records) == 1
+    assert json.loads(records[0].getMessage())["code"] == "client_disconnected"
+    assert records[0].levelno == logging.WARNING
+    assert not records[0].exc_info
 
 # MARK: Startup
 @pytest.mark.parametrize("name", ["API_KEY", "API_SECRET"])
