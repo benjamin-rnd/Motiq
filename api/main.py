@@ -4,24 +4,29 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Annotated
 
-from fastapi import APIRouter, FastAPI, Request, Depends, HTTPException, Query, status
+from fastapi import APIRouter, FastAPI, Depends, Query, status
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
+from pydantic import ValidationError
 from sqlalchemy.orm import Session
 
 import crud
-from auth import verify_api_key, verify_hmac_signature, verify_timestamp
+from auth import get_verified_body, verify_api_key, verify_credentials_configured
 from database import Base, engine, get_db, get_readonly_db
-from orm_models import Event
+from errors import register_error_handling
 from pydantic_schemas import EventBatch
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     # startup
+    verify_credentials_configured()
     Base.metadata.create_all(bind = engine)
     yield
     # shutdown
 
 app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
+
+register_error_handling(app)
 
 app.add_middleware(
     CORSMiddleware,
@@ -33,24 +38,16 @@ app.add_middleware(
 v1 = APIRouter(prefix="/v1")
 
 # MARK: POST
+def get_verified_batch(body: bytes = Depends(get_verified_body)) -> EventBatch:
+    try:
+        return EventBatch.model_validate_json(body)
+    except ValidationError as exc:
+        errors = [{**error, "loc": ("body", *error["loc"])} for error in exc.errors()]
+        raise RequestValidationError(errors) from None
+
 @v1.post("/events/batch", status_code=status.HTTP_201_CREATED)
-async def add_event_batch(request: Request, batch: EventBatch, db: Session = Depends(get_db)):
-    timestamp = request.headers.get("X-Timestamp")
-    signature = request.headers.get("X-Signature")
-    if not timestamp or not signature:
-        raise HTTPException(status_code=401, detail="Missing authentication headers")
-
-    timestamp_valid = verify_timestamp(timestamp)
-    if timestamp_valid == False:
-        raise HTTPException(status_code=401, detail="Expired timestamp")
-
-    raw_body = await request.body()
-
-    signature_valid = verify_hmac_signature(signature, timestamp, raw_body)
-    if signature_valid == False:
-        raise HTTPException(status_code=401, detail="Invalid signature")
-    else:
-        crud.create_event(db, batch)
+def add_event_batch(batch: EventBatch = Depends(get_verified_batch), db: Session = Depends(get_db)):
+    crud.create_event(db, batch)
 
 # MARK: GET
 @app.get("/health", status_code=status.HTTP_200_OK)

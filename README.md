@@ -59,7 +59,8 @@ git clone https://github.com/benjamin-rnd/Motiq
 cd Motiq/api
 uv sync
 ```
-2. Start the server (from the `api/` directory):
+2. Copy `.env.example` to `.env` in the repository root and set `API_KEY` and `API_SECRET`. The server does not start without them.
+3. Start the server (from the `api/` directory):
 ```bash
 uv run uvicorn main:app --host 127.0.0.1 --port 8000
 ```

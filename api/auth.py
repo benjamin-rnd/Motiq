@@ -4,39 +4,65 @@ import hashlib
 import hmac
 
 from dotenv import load_dotenv
-from fastapi import Security, HTTPException, status
+from fastapi import Request, Security
 from fastapi.security.api_key import APIKeyHeader
+
+from errors import (
+    InvalidAPIKeyError,
+    InvalidSignatureError,
+    MalformedTimestampError,
+    MissingAPIKeyError,
+    MissingAuthHeadersError,
+    TimestampOutOfRangeError,
+)
 
 load_dotenv()
 
 API_KEY = os.getenv("API_KEY")
 API_SECRET = os.getenv("API_SECRET")
 
-api_key_header = APIKeyHeader(name="X-API-Key")
+MAX_TIMESTAMP_DEVIATION_SECONDS = 300
 
-def verify_api_key(key: str = Security(api_key_header)):
+api_key_header = APIKeyHeader(name="X-API-Key", auto_error=False)
+
+def verify_credentials_configured():
+    credentials = {"API_KEY": API_KEY, "API_SECRET": API_SECRET}
+    missing = [name for name, value in credentials.items() if not value]
+    if missing:
+        raise RuntimeError(f"Missing environment variables: {', '.join(missing)}")
+
+def verify_api_key(key: str | None = Security(api_key_header)) -> str:
+    if not key:
+        raise MissingAPIKeyError()
     if key != API_KEY:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid API Key")
+        raise InvalidAPIKeyError()
     return key
 
-def verify_hmac_signature(given_signature: str, timestamp: str, body: bytes) -> bool:
+async def get_verified_body(request: Request) -> bytes:
+    timestamp = request.headers.get("X-Timestamp")
+    signature = request.headers.get("X-Signature")
+    if not timestamp or not signature:
+        raise MissingAuthHeadersError()
+
+    verify_timestamp(timestamp)
+    body = await request.body()
+    verify_hmac_signature(signature, timestamp, body)
+    return body
+
+def verify_hmac_signature(given_signature: str, timestamp: str, body: bytes):
     expected_signature = generate_hmac_signature(timestamp, body)
 
-    if hmac.compare_digest(expected_signature, given_signature):
-        return True
-    else:
-        return False
+    if not hmac.compare_digest(expected_signature.encode(), given_signature.encode()):
+        raise InvalidSignatureError()
 
-def verify_timestamp(timestamp: str) -> bool:
+def verify_timestamp(timestamp: str):
     try:
         ts = int(timestamp)
     except ValueError:
-        return False
+        raise MalformedTimestampError() from None
 
-    if abs(time.time() - ts) > 300:
-        return False
-    else:
-        return True
+    if abs(int(time.time()) - ts) > MAX_TIMESTAMP_DEVIATION_SECONDS:
+        raise TimestampOutOfRangeError()
 
 def generate_hmac_signature(timestamp: str, body: bytes) -> str:
     message = timestamp.encode() + body
