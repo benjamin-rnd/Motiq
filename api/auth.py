@@ -34,7 +34,7 @@ def verify_credentials_configured():
 def verify_api_key(key: str | None = Security(api_key_header)) -> str:
     if not key:
         raise MissingAPIKeyError()
-    if key != API_KEY:
+    if not hmac.compare_digest(key.encode(), (API_KEY or "").encode()):
         raise InvalidAPIKeyError()
     return key
 

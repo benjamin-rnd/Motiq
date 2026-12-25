@@ -133,6 +133,7 @@ def test_database_error_on_ingestion_is_retryable(client: TestClient, override, 
 @pytest.mark.parametrize("headers, code", [
     ({}, "missing_api_key"),
     ({"X-API-Key": "wrong key"}, "invalid_api_key"),
+    ({"X-API-Key": "é".encode("latin-1")}, "invalid_api_key"),
 ])
 def test_api_key_errors(client: TestClient, headers, code):
     # Act
