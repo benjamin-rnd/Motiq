@@ -15,7 +15,7 @@ struct QueueStore: Sendable {
 
     static var defaultFileURL: URL {
         URL.applicationSupportDirectory
-            .appending(path: "motiq_queue.json", directoryHint: .isDirectory)
+            .appending(path: "Motiq", directoryHint: .isDirectory)
             .appending(path: "motiq_queue.json", directoryHint: .notDirectory)
     }
 
