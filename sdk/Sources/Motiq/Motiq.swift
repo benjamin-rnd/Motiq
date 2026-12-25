@@ -163,6 +163,9 @@ public final class Motiq: Sendable {
     ///   - name: The name of the event (e.g. `"button_tapped"`, `"purchase_completed"`).
     ///     Past-tense names are recommended for consistency.
     ///   - properties: Additional metadata to attach to the event. Defaults to `[:]`.
+    ///     Values must be encodable as JSON: strings, numbers, booleans, `Date`, `URL`, `UUID`,
+    ///     your own `Encodable` types, and arrays or dictionaries of these. Any other value,
+    ///     including `Double.nan`, is left out with a warning; the event itself is still recorded.
     ///
     /// - Note: Has no effect while Motiq is disabled via ``setEnabled(_:)``.
     ///
@@ -198,7 +201,7 @@ public final class Motiq: Sendable {
             return
         }
 
-        let codableProperties = properties.mapValues { AnyCodable($0) }
+        let codableProperties = Self.encodableProperties(properties, eventName: name)
         let timestampString = timestamp.ISO8601Format()
         let appID = configuration.trackingMode.appID
         let batchSize = configuration.effectiveBatchSize
@@ -234,6 +237,23 @@ public final class Motiq: Sendable {
             startFlush()
         case .disabled:
             Self.logger.debug("Motiq is disabled, dropped event \(name, privacy: .public)")
+        }
+    }
+
+    private static func encodableProperties(
+        _ properties: [String: any Sendable],
+        eventName: String
+    ) -> [String: AnyCodable] {
+        let candidates = properties.mapValues { AnyCodable($0) }
+        let encoder = JSONEncoder()
+        guard (try? encoder.encode(candidates)) == nil else { return candidates }
+
+        return candidates.filter { key, value in
+            guard (try? encoder.encode([value])) == nil else { return true }
+            logger.warning(
+                "Dropped property \(key, privacy: .public) of event \(eventName, privacy: .public): not encodable as JSON"
+            )
+            return false
         }
     }
 
