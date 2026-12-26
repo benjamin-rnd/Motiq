@@ -1,10 +1,6 @@
 # Motiq
 
-Motiq is a self-hosted and privacy-friendly analytics SDK for iOS. It is a lightweight alternative to tools like Google Analytics.
-
-Its main goal is to help you, as an app developer, better understand your users and figure out how they use your app.
-
-Motiq is designed to collect only anonymized data, so your users won't encounter annoying tracking pop-ups.
+Motiq is a self-hosted and privacy-friendly analytics SDK for iOS.  Its main goal is to help you, as an app developer, better understand your users and figure out how they use your app. Motiq is designed to collect only anonymized data, so your users won't encounter annoying tracking pop-ups.
 
 
 ## Features
@@ -17,29 +13,92 @@ Motiq is designed to collect only anonymized data, so your users won't encounter
 
 ## Installation
 
-Motiq consists of two components that need to be set up separately: the Swift SDK for your iOS app, and the self-hosted server that receives and stores the analytics data.
+Motiq consists of three components:
 
-### Swift-SDK
-**Requirements:** iOS 16+, Swift 6
+| Component | Folder | Purpose |
+|---|---|---|
+| API | `api/` | Self-hosted server that receives and stores the events |
+| Dashboard | `dashboard/` | Static web page that shows the analytics |
+| SDK | `sdk/` | Swift package that you add to your iOS app |
 
-The installation process on the SDK side is relatively simple. Just add it to your Xcode project via SPM:
+Set them up in this order, since the dashboard and the SDK both need the URL and credentials of the API. To look around without an app, set up the API and the dashboard and fill the database with [sample data](#sample-data).
+
+### 1. API
+The API is a FastAPI application with a SQLite database.
+
+**Requirements:** [uv](https://docs.astral.sh/uv/getting-started/installation/), which also installs the right Python version if needed
+
+1. Clone the repository and install the dependencies:
+   ```bash
+   git clone https://github.com/benjamin-rnd/Motiq.git
+   cd Motiq/api
+   uv sync
+   ```
+2. Create the `.env` file in the repository root:
+   ```bash
+   cp ../.env.example ../.env
+   ```
+   Then replace the placeholders in it. The server does not start if one of the values is missing.
+   | Variable | Used for | Also needed in |
+   |---|---|---|
+   | `API_KEY` | Reading the analytics | Dashboard (`apiKey`) |
+   | `API_SECRET` | Signing the events the SDK sends | SDK (`apiSecret`) |
+
+   Use a different random value for each, for example from `openssl rand -hex 32`. The file is ignored by Git. Restart the server after changing it.
+
+3. Start the server from the `api/` directory. It creates the database `api/database.db` on the first start.
+   ```bash
+   uv run uvicorn main:app --host 127.0.0.1 --port 8000
+   ```
+4. Check that it works:
+   ```bash
+   curl -H "X-API-Key: <your-api-key>" http://127.0.0.1:8000/health
+   ```
+   The response contains `"status":"ok"`.
+
+> [!TIP]
+> In production, I recommend running uvicorn as a `systemd` service behind a reverse proxy like Caddy or nginx.
+
+### 2. Dashboard
+The dashboard needs no installation or web server:
+
+1. Open `dashboard/index.html` in your browser, directly from disk.
+2. Click the gear icon and enter the base URL of your API (e.g. `http://127.0.0.1:8000`, without `/v1`) and your `API_KEY`.
+3. Click **Test connection**, then **Save**.
+
+#### Optional: `config.js`
+The settings are stored in your browser. To keep the connection in a file instead, for example to use it in several browsers, create `config.js` from the repository root:
+
+```bash
+cp dashboard/config.js.example dashboard/config.js
+```
+
+```js
+const CONFIG = {
+    apiKey: "your-api-key",             // API_KEY from .env
+    baseUrl: "http://127.0.0.1:8000"    // without /v1
+};
+```
+
+Reload the page to apply changes. Values saved in the settings dialog take precedence over `config.js`; to return to the file's values, click **Reset to defaults** and then **Save** (this also resets the other settings). The file is ignored by Git because it contains your API key.
+
+### 3. SDK
+**Requirements:** iOS 16+, Xcode with Swift 6.3 or later
+
 1. In Xcode, go to **File** -> **Add Package Dependencies**
 2. Enter the repository URL `https://github.com/benjamin-rnd/Motiq`
-3. Select a version rule (e.g. **Up to Next Major**) and click **Add Package**
+3. Select **Branch** as the dependency rule, enter `main` and click **Add Package**. There are no versioned releases yet.
+4. Configure the SDK in your `App` entry point:
 
-Then configure the SDK in your `App` entry point:
-
-```Swift
+```swift
 import Motiq
 
 @main
 struct MyApp: App {
   init() {
     Motiq.configure(.init(
-      baseURL: URL(string: "https://api.your-server.com")!,
-      apiSecret: "yourApiSecret",
-      batchSize: 4,
-      flushInterval: .seconds(40)
+      baseURL: URL(string: "https://api.your-server.com")!, // without /v1
+      apiSecret: "your-api-secret"                          // API_SECRET from .env
     ))
   }
 
@@ -50,23 +109,32 @@ struct MyApp: App {
   }
 }
 ```
-### Server
-The *server* is a FastAPI application and a SQLite database.
 
-1. Clone the repository and install dependencies:
+These parameters are optional:
+
+| Parameter | Default | Description |
+|---|---|---|
+| `trackingMode` | `.singleApp` | Use `.crossApp(appId: "com.example.MyApp")` to track several apps with one server. The dashboard can then filter by app. |
+| `batchSize` | `10` | Number of queued events that triggers sending |
+| `flushInterval` | `.seconds(60)` | How long queued events wait at most before they are sent |
+| `debugMode` | `false` | Prints events to the console instead of sending them |
+
+To test against a local server, use `http://127.0.0.1:8000` as the `baseURL` in the iOS Simulator. If iOS blocks the plain HTTP connection, enable `NSAllowsLocalNetworking` under `NSAppTransportSecurity` in your app's `Info.plist`.
+
+### Sample data
+To try out the dashboard without a connected app, fill the database with generated events. From the `api/` directory, run:
+
 ```bash
-git clone https://github.com/benjamin-rnd/Motiq
-cd Motiq/api
-uv sync
-```
-2. Copy `.env.example` to `.env` in the repository root and set `API_KEY` and `API_SECRET`. The server does not start without them.
-3. Start the server (from the `api/` directory):
-```bash
-uv run uvicorn main:app --host 127.0.0.1 --port 8000
+uv run python seed_dev_db.py
 ```
 
-> [!TIP]
-> I recommended to run uvicorn as a `systemd` service behind a reverse proxy like Caddy or nginx.
+> [!WARNING]
+> The script deletes **all** events in `api/database.db` before it adds the sample data. Never run it on a server with real data.
+
+Press Enter to confirm or Ctrl+C to cancel. The script generates about 45 days of events up to the current time for two apps, `com.example.app` and `com.example.other`. Run it again when the data gets too old for the dashboard's time periods.
+
+To start over with an empty database, stop the server, delete `api/database.db` and start the server again.
+
 
 ## Usage
 
@@ -79,21 +147,24 @@ Motiq.shared.track("button_tapped", properties: ["button": "sign_up"])
 All SDK methods are synchronous and can be called from any thread, so no `Task` or `await` is needed.
 To pause tracking (e.g. during testing), call `Motiq.shared.setEnabled(false)`.
 
-Event names and properties are fully customizable - use any name and key-value pairs 
-that make sense for your app.
+Event names and properties are fully customizable - use any name and key-value pairs that make sense for your app.
 
-Events are queued locally and sent to your server in batches, so they are not lost 
-if the user is offline.
+Events are queued locally and sent to your server in batches, so they are not lost if the user is offline.
 
 
-## Roadmap
+## Development
 
-- [ ] Web dashboard for analyzing collected data
-- [ ] Migration from SQLite to proper database (e.g. PostgreSQL)
-- [ ] Docker container for simplified server-side setup
+After cloning, run `config/setup.sh` once. It installs the API's dependencies and sets up a Git hook that runs the API tests before a push that changes `api/`.
+
+- **API tests:** `uv run pytest` from `api/` (needs the `.env` file). They use their own mock database, so your data stays untouched.
+- **SDK tests:** open the repo in Xcode, select an iOS Simulator as the run destination and press **Cmd+U**. Or run this from the repository root:
+  ```bash
+  xcodebuild test -scheme Motiq -destination 'platform=iOS Simulator,name=iPhone 17'
+  ```
+- **Dashboard:** see [`dashboard/README.md`](dashboard/README.md) for its structure and how to extend it
 
 
 ## Contributing
 
-This project is currently in early development. If you find a bug or have a feature request, feel free to open an issue - feedback is welcome!
+This project is currently in early development. If you find a bug or have a feature request, feel free to open an issue 😃
     

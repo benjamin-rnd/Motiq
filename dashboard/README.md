@@ -2,6 +2,8 @@
 
 A static page with no build step: open `index.html` directly from disk. Chart.js is included in `vendor/`, so the page loads nothing from third parties.
 
+To connect it to your API, see [the setup instructions](../README.md#2-dashboard) in the main README.
+
 ## Structure
 
 ```

@@ -4,7 +4,7 @@ set -eu
 cd "$(dirname "$0")/.."
 
 if ! command -v uv >/dev/null 2>&1; then
-    echo "warning: `uv` command not found - See https://docs.astral.sh/uv/getting-started/installation/ for installation instructions."
+    echo "warning: uv command not found - See https://docs.astral.sh/uv/getting-started/installation/ for installation instructions."
     exit 1
 fi
 
