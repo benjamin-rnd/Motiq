@@ -44,7 +44,7 @@ Dependabot bumps the version in `package.json`. The `dashboard-vendor.yml` workf
 
 | Component | Attributes | `setData(…)` |
 |---|---|---|
-| `<mq-card>` | `label` | none (wraps its children) |
+| `<mq-card>` | `label` | none (wraps its children; see `setNotice` below) |
 | `<mq-stat>` | `period` (key of `PERIODS`) | formatted text |
 | `<mq-donut-chart>` | `period`, `legend="scroll"`, `empty` | series |
 | `<mq-bar-chart>` | `empty` | series |
@@ -53,6 +53,8 @@ Dependabot bumps the version in `package.json`. The `dashboard-vendor.yml` workf
 A **menu** (`css/components/menu.css`) is a small pull-down list opened as a popover, like the app switcher's. It has no component of its own: see the markup at the top of the stylesheet.
 
 A chart that gets an empty series shows a text instead of the chart: its `empty` attribute, or `CHART_EMPTY_LABEL`. Set `empty` where "no data" means something more specific, such as "No user has accessibility features turned on". When the reason depends on the situation, pass `Charts.emptySeries(text)` instead, as the App Versions card does while all apps are selected.
+
+When a load fails, `Page` shows a short **notice** in every card, such as "API not reachable", through the card's `setNotice(text)`. The next successful load removes it. The texts are in `LOAD_ERROR_NOTICES` (`constants.js`).
 
 A **series** is `{ labels, values, absolutes }`, three parallel arrays of labels, percentages and counts. `Charts.series(breakdown, { keys, label, sort })` builds one from an API breakdown. `sort` is `true` for the largest share first, or a compare function for the keys, such as `Charts.newestVersionFirst`.
 
