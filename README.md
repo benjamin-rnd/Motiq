@@ -188,6 +188,11 @@ Motiq.shared.track("button_tapped", properties: ["button": "sign_up"])
 
 Event names and properties are fully customizable - use any name and key-value pairs that make sense for your app.
 
+> [!IMPORTANT]
+> Motiq is meant for usage statistics that help you improve your app, not for collecting personal data. It does not check the content of your events, so you as the developer are responsible for the data you collect. Track only what you need for your statistics, and avoid data that identifies a person, such as names or email addresses.
+>
+> The SDK's privacy manifest covers only the data Motiq collects by itself. If your events contain other kinds of data, such as purchases, declare them in your app's own privacy manifest and in the App Store privacy details.
+
 Events are queued locally and sent to your server in batches, so they are not lost if the user is offline.
 
 
