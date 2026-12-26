@@ -10,7 +10,7 @@ import os
 /// The Motiq analytics SDK for iOS.
 ///
 /// Configure Motiq once at app launch, then track events anywhere in your app.
-/// All methods are synchronous and can be called from any thread.
+/// Tracking is off until you turn it on with ``setEnabled(_:)``, typically after the user agreed to it.
 ///
 /// ## Quick Start
 /// ```swift
@@ -19,6 +19,9 @@ import os
 ///     baseURL: URL(string: "https://analytics.example.com")!,
 ///     apiSecret: "your-api-secret"
 /// ))
+///
+/// // Once the user agrees, e.g. during onboarding
+/// Motiq.shared.setEnabled(true)
 ///
 /// // Anywhere
 /// Motiq.shared.track("button_tapped", properties: ["screen": "home"])
@@ -30,18 +33,22 @@ public final class Motiq: Sendable {
     let configuration: Configuration?
     let transport: any EventTransport
     let store: QueueStore
+    let consentStore: ConsentStore
+    let makeDeviceContext: @MainActor @Sendable () -> DeviceContext
     let connectivity: ConnectivityMonitor
     let state: OSAllocatedUnfairLock<State>
     let lifecycleObservers = OSAllocatedUnfairLock<[any NSObjectProtocol]>(uncheckedState: [])
 
     struct State: Sendable {
-        var isEnabled = true
+        var isEnabled = false
+        var consentPeriod = 0
         var sessionID = UUID().uuidString
-        var deviceContext: DeviceContext
+        var deviceContext = DeviceContext.unknown
         var queue: [Event] = []
         var flushTimer: Task<Void, Never>?
         var flushTask: Task<Void, Never>?
         var isFlushRequested = false
+        var isPurgePending = false
         var launchState: LaunchState = .awaitingFirstLaunch
     }
 
@@ -68,8 +75,11 @@ public final class Motiq: Sendable {
     /// Configures Motiq and creates the ``shared`` instance.
     ///
     /// Call this once at app launch, e.g. in your `@main` App's `init`, before tracking any events.
-    /// Events tracked before this call are dropped. Further calls are ignored with a warning, so
-    /// there is never more than one instance tracking app lifecycle events.
+    /// Events tracked before this call are dropped, and nothing is recorded until tracking is turned
+    /// on with ``setEnabled(_:)``. That choice is remembered across launches.
+    ///
+    /// Further calls are ignored with a warning, so there is never more than one instance tracking
+    /// app lifecycle events.
     ///
     /// ## Example
     /// ```swift
@@ -97,7 +107,8 @@ public final class Motiq: Sendable {
             configuration: configuration,
             transport: transport,
             store: QueueStore(),
-            deviceContext: .current()
+            consentStore: ConsentStore(),
+            makeDeviceContext: { .current() }
         )
         configuredShared.withLock { $0 = motiq }
     }
@@ -105,14 +116,27 @@ public final class Motiq: Sendable {
     // MARK: Initialization
 
     @MainActor
-    init(configuration: Configuration, transport: any EventTransport, store: QueueStore, deviceContext: DeviceContext) {
+    init(
+        configuration: Configuration,
+        transport: any EventTransport,
+        store: QueueStore,
+        consentStore: ConsentStore,
+        makeDeviceContext: @escaping @MainActor @Sendable () -> DeviceContext
+    ) {
         self.configuration = configuration
         self.transport = transport
         self.store = store
+        self.consentStore = consentStore
+        self.makeDeviceContext = makeDeviceContext
         self.connectivity = ConnectivityMonitor()
-        self.state = OSAllocatedUnfairLock(initialState: State(deviceContext: deviceContext))
+        self.state = OSAllocatedUnfairLock(initialState: State())
 
-        connectivity.start()
+        if consentStore.load() {
+            startCollecting()
+        } else {
+            Self.logger.notice("Tracking is off. No events are recorded until setEnabled(true) is called.")
+            discardUnsentEvents()
+        }
         observeAppLifecycle()
         trackAppLaunchIfAlreadyActive()
     }
@@ -121,8 +145,10 @@ public final class Motiq: Sendable {
         self.configuration = nil
         self.transport = DebugEventTransport()
         self.store = QueueStore()
+        self.consentStore = ConsentStore()
+        self.makeDeviceContext = { .unknown }
         self.connectivity = ConnectivityMonitor()
-        self.state = OSAllocatedUnfairLock(initialState: State(deviceContext: .unknown))
+        self.state = OSAllocatedUnfairLock(initialState: State())
     }
 
     deinit {
@@ -134,24 +160,47 @@ public final class Motiq: Sendable {
 
     // MARK: Public API
 
-    /// Whether events are currently recorded. Defaults to `true`.
+    /// Whether tracking is on. `false` until ``setEnabled(_:)`` turns it on.
+    ///
+    /// Always `false` before ``configure(_:)`` is called.
     public var isEnabled: Bool {
         state.withLock { $0.isEnabled }
     }
 
-    /// Pauses or resumes tracking.
+    /// Turns tracking on or off, e.g. when the user agrees to it or withdraws their consent.
     ///
-    /// While disabled, ``track(_:properties:)`` drops every event, including the automatic
-    /// `app_launched` and `app_backgrounded` events. Events queued before disabling are still sent.
-    /// The change applies immediately: an event tracked after `setEnabled(false)` returns is
-    /// always dropped.
+    /// Tracking is off by default. The choice is stored in `UserDefaults` and applies to later
+    /// launches too, so call this only when the user makes or changes their choice. Setting the
+    /// current value again has no effect. Call ``configure(_:)`` first; before that, this does nothing.
+    ///
+    /// - **Turning on** starts a new session. If the app is in the foreground, `app_launched` is
+    ///   recorded with the current time. Nothing from before is recorded retroactively.
+    /// - **Turning off** applies immediately: later events are dropped, and events that were not
+    ///   sent yet are deleted. A request that is already running may still reach your backend, and
+    ///   events your backend already received are not deleted.
+    ///
+    /// While tracking is off, Motiq does not read any device information.
     ///
     /// ## Example
     /// ```swift
-    /// Motiq.shared.setEnabled(false)
+    /// Button("Allow") { Motiq.shared.setEnabled(true) }
+    /// Button("Don't allow") { Motiq.shared.setEnabled(false) }
     /// ```
+    @MainActor
     public func setEnabled(_ enabled: Bool) {
-        state.withLock { $0.isEnabled = enabled }
+        guard configuration != nil else {
+            Self.warnUnconfigured()
+            return
+        }
+        guard enabled != isEnabled else { return }
+
+        consentStore.save(enabled)
+        if enabled {
+            startCollecting()
+            trackAppLaunchAfterEnabling()
+        } else {
+            stopCollecting()
+        }
     }
 
     /// Tracks a named event with optional custom properties.
@@ -167,7 +216,7 @@ public final class Motiq: Sendable {
     ///     your own `Encodable` types, and arrays or dictionaries of these. Any other value,
     ///     including `Double.nan`, is left out with a warning; the event itself is still recorded.
     ///
-    /// - Note: Has no effect while Motiq is disabled via ``setEnabled(_:)``.
+    /// - Note: Has no effect until tracking is turned on with ``setEnabled(_:)``.
     ///
     /// ## Example
     /// ```swift
@@ -179,6 +228,38 @@ public final class Motiq: Sendable {
 
     /// Sends all queued events now instead of waiting for the batch size or flush interval.
     public func flush() {
+        startFlush()
+    }
+
+    // MARK: Consent
+
+    @MainActor
+    private func startCollecting() {
+        connectivity.start()
+        let context = makeDeviceContext()
+        state.withLock { state in
+            state.deviceContext = context
+            state.sessionID = UUID().uuidString
+            state.isEnabled = true
+        }
+    }
+
+    @MainActor
+    private func stopCollecting() {
+        state.withLock { state in
+            state.isEnabled = false
+            state.consentPeriod += 1
+            state.deviceContext = .unknown
+        }
+        connectivity.stop()
+        discardUnsentEvents()
+    }
+
+    private func discardUnsentEvents() {
+        state.withLock { state in
+            state.queue.removeAll()
+            state.isPurgePending = true
+        }
         startFlush()
     }
 
@@ -201,12 +282,19 @@ public final class Motiq: Sendable {
             return
         }
 
+        let snapshot = state.withLock { state in
+            state.isEnabled ? (state.deviceContext.userID, state.sessionID, state.consentPeriod) : nil
+        }
+        guard let (userID, currentSessionID, consentPeriod) = snapshot else {
+            Self.logDropped(name)
+            return
+        }
+
         let codableProperties = Self.encodableProperties(properties, eventName: name)
         let timestampString = timestamp.ISO8601Format()
         let appID = configuration.trackingMode.appID
         let batchSize = configuration.effectiveBatchSize
 
-        let (userID, currentSessionID) = state.withLock { ($0.deviceContext.userID, $0.sessionID) }
         let event = Event(
             name: name,
             userID: userID,
@@ -217,7 +305,7 @@ public final class Motiq: Sendable {
         )
 
         let result: RecordResult = state.withLock { state in
-            guard state.isEnabled else { return .disabled }
+            guard state.isEnabled, state.consentPeriod == consentPeriod else { return .disabled }
 
             state.queue.append(event)
 
@@ -236,8 +324,12 @@ public final class Motiq: Sendable {
         case .batchFull:
             startFlush()
         case .disabled:
-            Self.logger.debug("Motiq is disabled, dropped event \(name, privacy: .public)")
+            Self.logDropped(name)
         }
+    }
+
+    private static func logDropped(_ name: String) {
+        logger.debug("Tracking is off, dropped event \(name, privacy: .public)")
     }
 
     private static func encodableProperties(
@@ -263,7 +355,7 @@ public final class Motiq: Sendable {
             return !didWarn
         }
         if shouldWarn {
-            logger.warning("Motiq.shared was used before Motiq.configure(_:); events are dropped.")
+            logger.warning("Motiq.shared was used before Motiq.configure(_:); the call has no effect.")
         }
     }
 

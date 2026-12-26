@@ -1,10 +1,11 @@
 # Motiq
 
-Motiq is a self-hosted and privacy-friendly analytics SDK for iOS.  Its main goal is to help you, as an app developer, better understand your users and figure out how they use your app. Motiq is designed to collect only anonymized data, so your users won't encounter annoying tracking pop-ups.
+Motiq is a self-hosted and privacy-friendly analytics SDK for iOS.  Its main goal is to help you, as an app developer, better understand your users and figure out how they use your app. Tracking is off by default: Motiq collects nothing until the user agrees, and all data stays on your own server.
 
 
 ## Features
 
+- Opt-in tracking: nothing is recorded, stored or sent without the user's consent
 - Customize event names and additional information you'd like to collect
 - Offline queuing
 - Automatic tracking of the user's sessions
@@ -110,6 +111,8 @@ struct MyApp: App {
 }
 ```
 
+Tracking is off until you turn it on, see [Ask for consent](#ask-for-consent).
+
 These parameters are optional:
 
 | Parameter | Default | Description |
@@ -138,14 +141,50 @@ To start over with an empty database, stop the server, delete `api/database.db` 
 
 ## Usage
 
-After configuration, you can track custom events anywhere in your app:
+### Ask for consent
+Motiq records nothing until you call `setEnabled(true)`. Let the user decide, for example during onboarding:
+
+```swift
+struct TrackingConsentView: View {
+  let onFinish: () -> Void
+
+  var body: some View {
+    VStack {
+      Text("Help us improve the app by sharing usage data?")
+      Button("Allow") { finish(allowed: true) }
+      Button("Don't allow") { finish(allowed: false) }
+    }
+  }
+
+  private func finish(allowed: Bool) {
+    Motiq.shared.setEnabled(allowed)
+    onFinish()
+  }
+}
+```
+
+The SDK remembers the choice in `UserDefaults`, so call `setEnabled(_:)` only when the user makes or changes it, not on every launch.
+
+- **Before consent:** no events are recorded, stored or sent, and no device information is read.
+- **After consent:** a new session starts with an `app_launched` event at the time of consent. Nothing from before is recorded retroactively.
+- **After withdrawal:** tracking stops immediately and events that were not sent yet are deleted. A request that is already running may still arrive, and events already on your server are not deleted.
+
+Also offer a switch in your app's settings, so users can change their mind. `Motiq.shared.isEnabled` returns the current state. It is `false` both for users who declined and for users who were never asked. If your app already has users who finished onboarding, ask them separately.
+
+> [!NOTE]
+> Analytics cover only users who agreed, so user counts are lower than your actual number of users.
+
+> [!IMPORTANT]
+> Events contain the device's `identifierForVendor`. Describe the data collection in your privacy policy and in the App Store privacy details. You are responsible for meeting the legal requirements that apply to your app.
+
+### Track events
+Once tracking is on, you can track custom events anywhere in your app:
 
 ```swift
 Motiq.shared.track("button_tapped", properties: ["button": "sign_up"])
 ```
 
-All SDK methods are synchronous and can be called from any thread, so no `Task` or `await` is needed.
-To pause tracking (e.g. during testing), call `Motiq.shared.setEnabled(false)`.
+`track` and `flush` are synchronous and can be called from any thread, so no `Task` or `await` is needed. `configure` and `setEnabled` must be called on the main actor, for example from a SwiftUI view.
 
 Event names and properties are fully customizable - use any name and key-value pairs that make sense for your app.
 

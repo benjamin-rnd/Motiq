@@ -28,7 +28,8 @@ let package = Package(
                 .product(name: "AnyCodable", package: "AnyCodable"),
                 .product(name: "DeviceKit", package: "DeviceKit")
             ],
-            path: "sdk/Sources/Motiq"
+            path: "sdk/Sources/Motiq",
+            resources: [.process("PrivacyInfo.xcprivacy")]
         ),
         .testTarget(
             name: "MotiqTests",

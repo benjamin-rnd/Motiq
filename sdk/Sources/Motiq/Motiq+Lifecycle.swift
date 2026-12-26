@@ -49,7 +49,7 @@ extension Motiq {
     }
 
     @MainActor
-    private func handleWillEnterForeground() {
+    func handleWillEnterForeground() {
         trackAppLaunch(ifLaunchStateIn: [.awaitingFirstLaunch, .inBackground])
     }
 
@@ -59,7 +59,7 @@ extension Motiq {
     }
 
     @MainActor
-    private func handleDidEnterBackground() {
+    func handleDidEnterBackground() {
         state.withLock { $0.launchState = .inBackground }
         track("app_backgrounded")
 
@@ -73,18 +73,27 @@ extension Motiq {
     }
 
     @MainActor
+    func trackAppLaunchAfterEnabling() {
+        trackAppLaunch(ifLaunchStateIn: [.inForeground])
+    }
+
+    @MainActor
     private func trackAppLaunch(ifLaunchStateIn allowedStates: [LaunchState]) {
         guard allowedStates.contains(state.withLock({ $0.launchState })) else { return }
+        guard isEnabled else {
+            state.withLock { $0.launchState = .inForeground }
+            return
+        }
 
-        let context = DeviceContext.current()
+        let context = makeDeviceContext()
         let timestamp = Date()
-        let sessionID = state.withLock { state in
+        let (sessionID, consentPeriod) = state.withLock { state in
             if state.launchState == .inBackground {
                 state.sessionID = UUID().uuidString
             }
             state.launchState = .inForeground
             state.deviceContext = context
-            return state.sessionID
+            return (state.sessionID, state.consentPeriod)
         }
 
         if connectivity.hasReportedPath {
@@ -92,7 +101,8 @@ extension Motiq {
         } else {
             Task { [weak self] in
                 await self?.connectivity.waitForFirstPath(timeout: Self.firstPathTimeout)
-                self?.recordAppLaunch(context: context, timestamp: timestamp, sessionID: sessionID)
+                guard let self, self.state.withLock({ $0.consentPeriod }) == consentPeriod else { return }
+                self.recordAppLaunch(context: context, timestamp: timestamp, sessionID: sessionID)
             }
         }
     }
