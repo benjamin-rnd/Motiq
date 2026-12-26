@@ -36,9 +36,23 @@ jobs:
           xcodebuild -version
           swift --version
 
+      - name: Wait for the simulator
+        run: |
+          for _ in $(seq 1 30); do
+            if xcrun simctl list devices available | grep 'iPhone 17 ('; then
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "::error::No iPhone 17 simulator available"
+          xcrun simctl list runtimes
+          xcrun simctl list devices
+          exit 1
+
       - name: Run tests
         run: |
           xcodebuild test \
             -scheme Motiq \
             -destination 'platform=iOS Simulator,name=iPhone 17' \
+            -destination-timeout 180 \
             -onlyUsePackageVersionsFromResolvedFile
