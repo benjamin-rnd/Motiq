@@ -43,6 +43,7 @@ The API is a FastAPI application with a SQLite database.
    |---|---|---|
    | `API_KEY` | Reading the analytics | Dashboard (`apiKey`) |
    | `API_SECRET` | Signing the events the SDK sends | SDK (`apiSecret`) |
+
    Use a different random value for each, for example from `openssl rand -hex 32`. The file is ignored by Git. Restart the server after changing it.
 
 3. Start the server from the `api/` directory. It creates the database `api/database.db` on the first start.
@@ -117,6 +118,7 @@ These parameters are optional:
 | `batchSize` | `10` | Number of queued events that triggers sending |
 | `flushInterval` | `.seconds(60)` | How long queued events wait at most before they are sent |
 | `debugMode` | `false` | Prints events to the console instead of sending them |
+
 To test against a local server, use `http://127.0.0.1:8000` as the `baseURL` in the iOS Simulator. If iOS blocks the plain HTTP connection, enable `NSAllowsLocalNetworking` under `NSAppTransportSecurity` in your app's `Info.plist`.
 
 ### Sample data
