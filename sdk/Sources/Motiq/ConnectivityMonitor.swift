@@ -9,7 +9,7 @@ import os
 
 final class ConnectivityMonitor: Sendable {
 
-    private let monitor = NWPathMonitor()
+    private let monitor = OSAllocatedUnfairLock<NWPathMonitor?>(uncheckedState: nil)
     private let latest = OSAllocatedUnfairLock<String?>(initialState: nil)
 
     var current: String {
@@ -17,11 +17,28 @@ final class ConnectivityMonitor: Sendable {
     }
 
     func start() {
+        let monitor = NWPathMonitor()
+        let isAlreadyRunning = self.monitor.withLockUnchecked { current in
+            guard current == nil else { return true }
+            current = monitor
+            return false
+        }
+        guard !isAlreadyRunning else { return }
+
         monitor.pathUpdateHandler = { [latest] path in
             let connectivity = Self.describe(path)
             latest.withLock { $0 = connectivity }
         }
         monitor.start(queue: DispatchQueue(label: "Motiq.ConnectivityMonitor"))
+    }
+
+    func stop() {
+        let running = monitor.withLockUnchecked { current in
+            defer { current = nil }
+            return current
+        }
+        running?.cancel()
+        latest.withLock { $0 = nil }
     }
 
     var hasReportedPath: Bool {
@@ -38,7 +55,7 @@ final class ConnectivityMonitor: Sendable {
     }
 
     deinit {
-        monitor.cancel()
+        monitor.withLockUnchecked { $0?.cancel() }
     }
 
     private static func describe(_ path: NWPath) -> String {

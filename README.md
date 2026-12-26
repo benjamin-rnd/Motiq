@@ -1,6 +1,6 @@
 # Motiq
 
-Motiq is a self-hosted and privacy-friendly analytics SDK for iOS.  Its main goal is to help you, as an app developer, better understand your users and figure out how they use your app. Motiq is designed to collect only anonymized data, so your users won't encounter annoying tracking pop-ups.
+Motiq is a self-hosted and privacy-friendly analytics SDK for iOS. Its main goal is to help you, as an app developer, better understand your users and figure out how they use your app. Tracking is off by default: Motiq collects nothing until the user agrees and all data stays on your own server.
 
 
 ## Features
@@ -9,6 +9,7 @@ Motiq is a self-hosted and privacy-friendly analytics SDK for iOS.  Its main goa
 - Offline queuing
 - Automatic tracking of the user's sessions
 - Track more than one app with a single server instance (works only if the apps are from the same developer)
+- Opt-in tracking: nothing is recorded, stored or sent without the user's consent
 
 
 ## Installation
@@ -26,11 +27,11 @@ Set them up in this order, since the dashboard and the SDK both need the URL and
 ### 1. API
 The API is a FastAPI application with a SQLite database.
 
-**Requirements:** [uv](https://docs.astral.sh/uv/getting-started/installation/), which also installs the right Python version if needed
+**Requirements:** [uv](https://docs.astral.sh/uv/getting-started/installation/)
 
 1. Clone the repository and install the dependencies:
    ```bash
-   git clone https://github.com/benjamin-rnd/Motiq.git
+   git clone https://github.com/benjamin-rnd/Motiq
    cd Motiq/api
    uv sync
    ```
@@ -83,7 +84,7 @@ const CONFIG = {
 Reload the page to apply changes. Values saved in the settings dialog take precedence over `config.js`; to return to the file's values, click **Reset to defaults** and then **Save** (this also resets the other settings). The file is ignored by Git because it contains your API key.
 
 ### 3. SDK
-**Requirements:** iOS 16+, Xcode with Swift 6.3 or later
+**Requirements:** iOS 16+ and Swift 6.3+
 
 1. In Xcode, go to **File** -> **Add Package Dependencies**
 2. Enter the repository URL `https://github.com/benjamin-rnd/Motiq`
@@ -110,11 +111,13 @@ struct MyApp: App {
 }
 ```
 
+Tracking is off until you turn it on, see [Ask for consent](#ask-for-consent).
+
 These parameters are optional:
 
 | Parameter | Default | Description |
 |---|---|---|
-| `trackingMode` | `.singleApp` | Use `.crossApp(appId: "com.example.MyApp")` to track several apps with one server. The dashboard can then filter by app. |
+| `trackingMode` | `.singleApp` | Use `.crossApp(appId: "com.example.MyApp")` to track several apps with one server. The dashboard can then filter by each app. |
 | `batchSize` | `10` | Number of queued events that triggers sending |
 | `flushInterval` | `.seconds(60)` | How long queued events wait at most before they are sent |
 | `debugMode` | `false` | Prints events to the console instead of sending them |
@@ -138,18 +141,52 @@ To start over with an empty database, stop the server, delete `api/database.db` 
 
 ## Usage
 
-After configuration, you can track custom events anywhere in your app:
+### Ask for consent
+Motiq records nothing until you call `setEnabled(true)`. Let the user decide e.g. during the onboarding:
+
+```swift
+struct TrackingConsentView: View {
+  let onFinish: () -> Void
+
+  var body: some View {
+    VStack {
+      Text("Help us improve the app by sharing usage data?")
+      Button("Allow") { finish(allowed: true) }
+      Button("Don't allow") { finish(allowed: false) }
+    }
+  }
+
+  private func finish(allowed: Bool) {
+    Motiq.shared.setEnabled(allowed)
+    onFinish()
+  }
+}
+```
+
+The SDK remembers the choice in `UserDefaults`, so call `setEnabled(_:)` only when the user makes or changes it, not on every launch.
+
+- **Before consent:** no events are recorded, stored or sent, and no device information is read.
+- **After consent:** a new session starts with an `app_launched` event at the time of consent. Nothing from before is recorded retroactively.
+- **After withdrawal:** tracking stops immediately and events that were not sent yet are deleted. A request that is already running may still arrive, and events already on your server are not deleted.
+
+Also offer a switch in your app's settings, so users can change their mind. `Motiq.shared.isEnabled` returns the current state. It is `false` both for users who declined and for users who were never asked.
+
+> [!NOTE]
+> Analytics cover only users who agreed, so user counts are lower than your actual number of users.
+
+### Track events
+Once tracking is on, you can track custom events anywhere in your app:
 
 ```swift
 Motiq.shared.track("button_tapped", properties: ["button": "sign_up"])
 ```
 
-All SDK methods are synchronous and can be called from any thread, so no `Task` or `await` is needed.
-To pause tracking (e.g. during testing), call `Motiq.shared.setEnabled(false)`.
+`track` and `flush` are synchronous and can be called from any thread, so no `Task` or `await` is needed. `configure` and `setEnabled` must be called on the main actor, for example from a SwiftUI view. Event names and properties are fully customizable - use any name and key-value pairs that make sense for your app. Events are queued locally and sent to your server in batches, so they are not lost if the user is offline.
 
-Event names and properties are fully customizable - use any name and key-value pairs that make sense for your app.
-
-Events are queued locally and sent to your server in batches, so they are not lost if the user is offline.
+> [!IMPORTANT]
+> Motiq is meant for usage statistics that help you improve your app, not for collecting personal data. It does not check the content of your events, so you as the developer are responsible for the data you collect. Track only what you need for your statistics and avoid data that identifies a person, such as names or email addresses.
+>
+> The SDK's privacy manifest covers only the data Motiq collects by itself. If your events contain other kinds of data, such as purchases, declare them in your app's own privacy manifest and in the App Store privacy details.
 
 
 ## Development

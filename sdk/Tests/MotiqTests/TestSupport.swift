@@ -101,6 +101,25 @@ final class TemporaryStore: Sendable {
 
 }
 
+final class TemporaryConsent: Sendable {
+
+    let store: ConsentStore
+    private let suiteName: String
+
+    init(isEnabled: Bool? = nil) {
+        suiteName = "MotiqTests-\(UUID().uuidString)"
+        store = ConsentStore(defaults: UserDefaults(suiteName: suiteName)!)
+        if let isEnabled {
+            store.save(isEnabled)
+        }
+    }
+
+    deinit {
+        store.defaults.removePersistentDomain(forName: suiteName)
+    }
+
+}
+
 extension Event {
 
     static func stub(
@@ -140,6 +159,8 @@ extension Motiq {
     static func make(
         transport: any EventTransport,
         store: QueueStore,
+        consent: TemporaryConsent = TemporaryConsent(isEnabled: true),
+        makeDeviceContext: @escaping @MainActor @Sendable () -> DeviceContext = { .stub },
         trackingMode: TrackingMode = .singleApp,
         batchSize: Int = 100,
         flushInterval: Duration = .seconds(3600)
@@ -154,12 +175,21 @@ extension Motiq {
             ),
             transport: transport,
             store: store,
-            deviceContext: .stub
+            consentStore: consent.store,
+            makeDeviceContext: makeDeviceContext
         )
     }
 
     var queuedNames: [String] {
         state.withLock { $0.queue.map(\.name) }
+    }
+
+    func waitForQueuedEvents(_ count: Int, timeout: Duration = .seconds(10)) async {
+        let clock = ContinuousClock()
+        let deadline = clock.now + timeout
+        while queuedNames.count < count, clock.now < deadline {
+            try? await Task.sleep(for: .milliseconds(5))
+        }
     }
 
     var hasFlushTimer: Bool {

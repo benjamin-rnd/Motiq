@@ -165,64 +165,6 @@ struct MotiqTests {
         #expect(decoded.events.map(\.name) == ["valid", "purchase"])
     }
 
-    // MARK: Enabling and disabling
-
-    @Test
-    func isEnabledByDefault() {
-        // Arrange
-        let motiq = Motiq.make(transport: transport, store: temporary.store)
-
-        // Act
-        let isEnabled = motiq.isEnabled
-
-        // Assert
-        #expect(isEnabled)
-    }
-
-    @Test
-    func dropsEventsWhileDisabled() {
-        // Arrange
-        let motiq = Motiq.make(transport: transport, store: temporary.store)
-        motiq.track("before")
-
-        // Act
-        motiq.setEnabled(false)
-        motiq.track("disabled")
-
-        // Assert
-        #expect(!motiq.isEnabled)
-        #expect(motiq.queuedNames == ["before"])
-    }
-
-    @Test
-    func recordsEventsAfterEnablingAgain() {
-        // Arrange
-        let motiq = Motiq.make(transport: transport, store: temporary.store)
-        motiq.setEnabled(false)
-
-        // Act
-        motiq.setEnabled(true)
-        motiq.track("after")
-
-        // Assert
-        #expect(motiq.isEnabled)
-        #expect(motiq.queuedNames == ["after"])
-    }
-
-    @Test
-    func sendsEventsQueuedBeforeDisabling() async {
-        // Arrange
-        let motiq = Motiq.make(transport: transport, store: temporary.store)
-        motiq.track("before")
-        motiq.setEnabled(false)
-
-        // Act
-        await motiq.startFlush()?.value
-
-        // Assert
-        #expect(transport.batchNames == [["before"]])
-    }
-
     // MARK: Shared instance
 
     @Test

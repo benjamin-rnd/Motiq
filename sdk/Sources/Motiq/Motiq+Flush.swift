@@ -19,7 +19,7 @@ extension Motiq {
                 state.isFlushRequested = true
                 return running
             }
-            guard !state.queue.isEmpty else { return nil }
+            guard !state.queue.isEmpty || state.isPurgePending else { return nil }
 
             state.isFlushRequested = true
             let task = Task { await self.runFlushLoop() }
@@ -29,15 +29,30 @@ extension Motiq {
     }
 
     private func runFlushLoop() async {
-        while let batch = takeNextBatch() {
-            await deliver(batch)
+        while let step = takeNextFlushStep() {
+            switch step {
+            case .purge:
+                store.save([])
+            case .deliver(let batch):
+                await deliver(batch)
+            }
         }
     }
 
-    private func takeNextBatch() -> [Event]? {
+    private enum FlushStep: Sendable {
+        case purge
+        case deliver([Event])
+    }
+
+    private func takeNextFlushStep() -> FlushStep? {
         let batchSize = configuration?.effectiveBatchSize ?? 1
 
         return state.withLock { state in
+            if state.isPurgePending {
+                state.isPurgePending = false
+                return .purge
+            }
+
             let isDue = state.isFlushRequested || state.queue.count >= batchSize
             state.isFlushRequested = false
 
@@ -53,12 +68,15 @@ extension Motiq {
             state.flushTimer = nil
             let batch = state.queue
             state.queue.removeAll()
-            return batch
+            return .deliver(batch)
         }
     }
 
     private func deliver(_ batch: [Event]) async {
-        switch await transport.send(batch) {
+        let outcome = await transport.send(batch)
+        guard !isPurgePending else { return }
+
+        switch outcome {
         case .delivered:
             await deliverPersistedEvents()
         case .retryLater(let reason):
@@ -69,11 +87,15 @@ extension Motiq {
         }
     }
 
+    private var isPurgePending: Bool {
+        state.withLock { $0.isPurgePending }
+    }
+
     private func deliverPersistedEvents() async {
         let batchSize = configuration?.effectiveBatchSize ?? 1
         var remaining = store.load()
 
-        while !remaining.isEmpty {
+        while !remaining.isEmpty, !isPurgePending {
             let chunk = Array(remaining.prefix(batchSize))
 
             switch await transport.send(chunk) {
