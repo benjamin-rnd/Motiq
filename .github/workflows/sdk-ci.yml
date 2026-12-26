@@ -3,7 +3,17 @@ name: SDK CI
 on:
   push:
     branches: [main]
+    paths:
+      - sdk/**
+      - Package.swift
+      - Package.resolved
+      - .github/workflows/sdk-ci.yml
   pull_request:
+    paths:
+      - sdk/**
+      - Package.swift
+      - Package.resolved
+      - .github/workflows/sdk-ci.yml
 
 permissions:
   contents: read
