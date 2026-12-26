@@ -19,6 +19,10 @@ class BarChartComponent extends Component {
     this.#canvas = Dom.el('canvas');
     this.#empty = Charts.emptyState();
     this.append(this.#canvas, this.#empty);
+
+    // An unused canvas would take up a lot of height until data arrives
+    this.#canvas.hidden = true;
+    this.classList.add('is-empty');
   }
 
   setData(series) {

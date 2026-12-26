@@ -7,6 +7,8 @@
 //   - whenever another app is chosen in the app switcher.
 // Before each load it refreshes the list of apps (see Apps), so load() always
 // runs for an app that exists.
+// If a load fails, every card shows a short notice instead of its content
+// until the next successful load.
 //
 // Usage, in the page's script (loaded last, see index.html):
 //   Page.start({ async load() { …fetch with Api.get, show with Dom.setData… } });
@@ -40,9 +42,15 @@ const Page = (() => {
         await Apps.refresh();
         await load();
         lastLoadedAt = Date.now();
+        setCardNotices(null);
       } catch (err) {
         console.error('Failed to load page data:', err);
+        setCardNotices(Api.errorNotice(err));
       }
+    }
+
+    function setCardNotices(text) {
+      for (const card of document.querySelectorAll('mq-card')) card.setNotice(text);
     }
 
     function refreshIntervalMs() {

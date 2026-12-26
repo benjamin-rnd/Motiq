@@ -3,7 +3,10 @@
 
   <mq-card label="…">
     <span class="card-label">…</span>
-    <div class="card-body">…the card's children…</div>
+    <div class="card-body">
+      …the card's children…
+      <p class="card-notice" hidden>…</p>
+    </div>
   </mq-card>
 
   The card is a column, so in a grid row that stretches its cards, the
@@ -36,4 +39,27 @@ mq-card {
 /* Several values in one card get a little more room between them */
 .card-body:has(> mq-stat) {
   gap: var(--space-5);
+}
+
+/* MARK: Notice
+  A short text in place of the content (see setNotice in
+  js/components/card.js). The content stays in the layout but invisible,
+  so the cards keep their size. */
+mq-card.has-notice .card-body {
+  position: relative;
+}
+
+mq-card.has-notice .card-body > :not(.card-notice) {
+  visibility: hidden;
+}
+
+.card-notice {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: var(--text-md);
+  color: var(--text-secondary);
+  text-align: center;
 }

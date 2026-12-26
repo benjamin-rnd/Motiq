@@ -1,5 +1,13 @@
 // Requests to the Motiq API. Paths are defined in ENDPOINTS (constants.js).
 const Api = (() => {
+  // A failed request, with the text the cards show for it
+  class ApiError extends Error {
+    constructor(message, notice, options) {
+      super(message, options);
+      this.notice = notice;
+    }
+  }
+
   // GETs a path with the saved connection settings. Throws on any failure.
   // Adds the app selected in the app switcher as ?app_id=… unless
   // forSelectedApp is false (nothing is added while all apps are selected).
@@ -9,11 +17,26 @@ const Api = (() => {
     const appId = forSelectedApp ? Apps.selected() : null;
     if (appId !== null) url.searchParams.set('app_id', appId);
 
-    const res = await fetch(url, {
-      headers: { 'X-API-Key': apiKey },
-    });
-    if (!res.ok) throw new Error(`API error: ${res.status}`);
+    let res;
+    try {
+      res = await fetch(url, {
+        headers: { 'X-API-Key': apiKey },
+        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+      });
+    } catch (err) {
+      throw new ApiError('API not reachable', LOAD_ERROR_NOTICES.unreachable, { cause: err });
+    }
+    if (!res.ok) {
+      const isKeyInvalid = res.status === 401 || res.status === 403;
+      throw new ApiError(`API error: ${res.status}`,
+        isKeyInvalid ? LOAD_ERROR_NOTICES.invalidApiKey : LOAD_ERROR_NOTICES.other);
+    }
     return res.json();
+  }
+
+  // The text to show in the cards for an error thrown while loading a page
+  function errorNotice(err) {
+    return err instanceof ApiError ? err.notice : LOAD_ERROR_NOTICES.other;
   }
 
   // Calls /health with the given values, which need not be saved yet.
@@ -44,5 +67,5 @@ const Api = (() => {
     return { ok: false, message: `Server responded with status ${res.status}.` };
   }
 
-  return { get, testConnection };
+  return { get, errorNotice, testConnection };
 })();
