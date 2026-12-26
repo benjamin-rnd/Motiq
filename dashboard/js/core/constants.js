@@ -46,7 +46,11 @@ const ENDPOINTS = {
   environment:     `${API_PREFIX}/analytics/environment/breakdown`,
 };
 
+// For the connection test in the settings dialog
 const CONNECTION_TIMEOUT_MS = 5000;
+
+// For analytics requests, which may take a while on a large database
+const REQUEST_TIMEOUT_MS = 30000;
 
 // MARK: Apps
 // The app switcher in the topbar. Choosing "all apps" sends no app_id, which
@@ -112,6 +116,14 @@ const PLACEHOLDER = '—';
 // Shown in place of a chart without data. A chart's empty attribute
 // replaces it with a text that fits the card.
 const CHART_EMPTY_LABEL = 'No data yet';
+
+// Shown in every card after a failed load (see Api.errorNotice). Keep them
+// short, so they fit the narrow stat cards.
+const LOAD_ERROR_NOTICES = {
+  unreachable:   'API not reachable',
+  invalidApiKey: 'Invalid API key',
+  other:         'Could not load data',
+};
 
 // Labels the API sends in lowercase that need a special spelling
 const LABEL_OVERRIDES = {

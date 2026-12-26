@@ -96,15 +96,13 @@ mq-donut-chart canvas {
 
 /* MARK: Bar chart (<mq-bar-chart>)
   A horizontal bar chart that fills the card's width. Its height follows
-  the number of bars and is set when it renders. Without data it keeps a
-  fixed height for its empty state. */
+  the number of bars and is set when it renders. Without data, or before
+  the first data arrives, it keeps a fixed height. */
 mq-bar-chart {
   display: block;
   position: relative;
   flex: 1;
   min-width: 0;
-  /* Keeps the card from collapsing before the first data arrives */
-  min-height: 32px;
 }
 
 mq-bar-chart canvas {
