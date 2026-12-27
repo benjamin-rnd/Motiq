@@ -95,7 +95,7 @@ public final class Motiq: Sendable {
     @MainActor
     public static func configure(_ configuration: Configuration) {
         guard configuredShared.withLock({ $0 }) == nil else {
-            logger.warning("Motiq.configure(_:) was called more than once; the call is ignored.")
+            report(.alreadyConfigured)
             return
         }
 
@@ -342,9 +342,7 @@ public final class Motiq: Sendable {
 
         return candidates.filter { key, value in
             guard (try? encoder.encode([value])) == nil else { return true }
-            logger.warning(
-                "Dropped property \(key, privacy: .public) of event \(eventName, privacy: .public): not encodable as JSON"
-            )
+            report(.propertyNotEncodable(property: key, event: eventName))
             return false
         }
     }
@@ -355,7 +353,7 @@ public final class Motiq: Sendable {
             return !didWarn
         }
         if shouldWarn {
-            logger.warning("Motiq.shared was used before Motiq.configure(_:); the call has no effect.")
+            report(.notConfigured)
         }
     }
 
