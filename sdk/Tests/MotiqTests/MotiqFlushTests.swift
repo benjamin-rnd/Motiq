@@ -144,7 +144,7 @@ struct MotiqFlushTests {
     @Test
     func persistsTheBatchForARetry() async {
         // Arrange
-        let transport = FakeTransport(outcomes: [.retryLater(reason: "offline")])
+        let transport = FakeTransport(outcomes: [.retryLater(.networkFailed(cause: "offline"))])
         let motiq = Motiq.make(transport: transport, store: temporary.store)
         motiq.track("a")
         motiq.track("b")
@@ -160,7 +160,7 @@ struct MotiqFlushTests {
     @Test
     func dropsARejectedBatch() async {
         // Arrange
-        let transport = FakeTransport(outcomes: [.rejected(reason: "invalid")])
+        let transport = FakeTransport(outcomes: [.rejected(.batchRejected(status: 422, apiCode: nil))])
         let motiq = Motiq.make(transport: transport, store: temporary.store)
         motiq.track("a")
 
@@ -195,7 +195,7 @@ struct MotiqFlushTests {
     func doesNotResendPersistedEventsAfterAFailure() async {
         // Arrange
         temporary.store.save([.stub("p1")])
-        let transport = FakeTransport(outcomes: [.retryLater(reason: "offline")])
+        let transport = FakeTransport(outcomes: [.retryLater(.networkFailed(cause: "offline"))])
         let motiq = Motiq.make(transport: transport, store: temporary.store)
         motiq.track("new")
 
@@ -211,7 +211,7 @@ struct MotiqFlushTests {
     func keepsPersistedEventsThatWereNotDelivered() async {
         // Arrange
         temporary.store.save(["p1", "p2", "p3", "p4", "p5"].map { .stub($0) })
-        let transport = FakeTransport(outcomes: [.delivered, .delivered, .retryLater(reason: "offline")])
+        let transport = FakeTransport(outcomes: [.delivered, .delivered, .retryLater(.networkFailed(cause: "offline"))])
         let motiq = Motiq.make(transport: transport, store: temporary.store, batchSize: 2)
         motiq.track("new")
 
@@ -227,7 +227,7 @@ struct MotiqFlushTests {
     func dropsRejectedPersistedEventsAndContinues() async {
         // Arrange
         temporary.store.save(["p1", "p2", "p3"].map { .stub($0) })
-        let transport = FakeTransport(outcomes: [.delivered, .rejected(reason: "invalid")])
+        let transport = FakeTransport(outcomes: [.delivered, .rejected(.batchRejected(status: 422, apiCode: nil))])
         let motiq = Motiq.make(transport: transport, store: temporary.store, batchSize: 2)
         motiq.track("new")
 
