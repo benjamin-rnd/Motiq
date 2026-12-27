@@ -239,4 +239,21 @@ struct MotiqFlushTests {
         #expect(!temporary.fileExists)
     }
 
+    @Test
+    func keepsPersistedEventsWhenTheBatchWasNotSent() async {
+        // Arrange
+        temporary.store.save([.stub("p1")])
+        let transport = FakeTransport(outcomes: [.notSent])
+        let motiq = Motiq.make(transport: transport, store: temporary.store)
+        motiq.track("new")
+
+        // Act
+        await motiq.startFlush()?.value
+
+        // Assert
+        #expect(transport.batchNames == [["new"]])
+        #expect(temporary.names == ["p1"])
+        #expect(motiq.queuedNames.isEmpty)
+    }
+
 }

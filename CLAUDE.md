@@ -33,7 +33,7 @@ SDK (run from the repo root): the package imports UIKit, so it builds only for i
 xcodebuild test -scheme Motiq -destination 'platform=iOS Simulator,name=iPhone 17'
 ```
 
-SDK tests (`sdk/Tests/MotiqTests/`) use Swift Testing and run without a host app. CI (`.github/workflows/sdk-ci.yml`) runs them only when `sdk/`, `Package.swift`, `Package.resolved` or the workflow itself changes, on `macos-26` with that image's default Xcode, which can be older than the local one. There is roughly one test file per source file; `TestSupport.swift` holds the shared fakes (`FakeTransport`, `Gate`, `TemporaryStore`) and `Motiq.make`. Not covered yet: `HTTPEventTransport` and the lifecycle events.
+SDK tests (`sdk/Tests/MotiqTests/`) use Swift Testing and run without a host app. CI (`.github/workflows/sdk-ci.yml`) runs them only when `sdk/`, `Package.swift`, `Package.resolved` or the workflow itself changes, on `macos-26` with that image's default Xcode, which can be older than the local one. There is roughly one test file per source file; `TestSupport.swift` holds the shared fakes (`FakeTransport`, `Gate`, `TemporaryStore`) and `Motiq.make`. `HTTPEventTransportTests` stubs the server with a `URLProtocol`. Not covered yet: the lifecycle events.
 
 Dashboard: open `index.html` directly from disk. Base URL and API key are entered in the settings dialog (gear icon) and kept in `localStorage`. As an optional default, copy `dashboard/config.js.example` to `dashboard/config.js` (gitignored) and set `apiKey`/`baseUrl`. A saved setting overrides `config.js`, and a setting saved with its default value is removed from `localStorage`, so `config.js` applies again. The dialog's connection test calls `GET /health`. The API's CORS config allows only origin `null` (a `file://` page) and only `GET` with the `X-API-Key` header, so serving the dashboard from an HTTP origin needs a CORS change.
 
@@ -48,14 +48,14 @@ Dashboard code: `dashboard/README.md` describes the structure and how to add car
 
 **Data flow:** the SDK queues events, then POSTs them as a batch to `/v1/events/batch`. The API stores each event as a row in a single `events` table. The `/v1/analytics/*` GET endpoints compute aggregates with raw SQL on every request. The dashboard calls those endpoints and renders charts.
 
-**API versioning:** all endpoints except `GET /health` live under `/v1` (the `v1` router in `main.py`). The SDK hardcodes the version in `HTTPEventTransport`, the dashboard in `API_PREFIX` (`constants.js`); the configured base URL never contains it. Only breaking changes need a new version. Shipped apps keep sending to the old one, and the SDK drops a batch on 4xx, so removing an ingestion version loses events.
+**API versioning:** all endpoints except `GET /health` live under `/v1` (the `v1` router in `main.py`). The SDK hardcodes the version in `HTTPEventTransport`, the dashboard in `API_PREFIX` (`constants.js`); the configured base URL never contains it. Only breaking changes need a new version. Shipped apps keep sending to the old one, and the SDK keeps only a limited number of undelivered events, so removing an ingestion version loses events.
 
 **Two auth schemes:**
 - **Ingestion (`POST /v1/events/batch`):** HMAC-SHA256 over `timestamp_bytes + raw_body`, keyed with `API_SECRET`, sent in the `X-Timestamp` and `X-Signature` headers. Timestamps older than 300s are rejected. The signature covers the exact raw bytes, so tests serialize with `separators=(',', ':')` to match what `TestClient` sends. The secret never goes over the wire.
 - **Reads (`GET /v1/analytics/*`):** a static `X-API-Key` header compared to `API_KEY` (`auth.verify_api_key`).
 
 **Errors (`api/errors.py`):** every error response is `{"code": ..., "detail": ...}`; `code` is the stable identifier, `detail` is a text (a list for `validation_failed`). Raise a `MotiqError` subclass instead of `HTTPException`. All handlers go through `report_error`, which only logs for now and must never receive secrets, signatures or event contents. Constraints:
-- **Status codes:** the SDK drops a batch on 4xx and retries on 5xx, so server-side failures must stay 5xx.
+- **Status codes:** the SDK depends on them. Only 201 counts as delivered, a batch is dropped on 400, 413 and 422, and everything else is retried. So ingestion must keep answering 201, and server-side failures must stay 5xx. The SDK also checks for the code `timestamp_out_of_range`.
 - **Signature first:** ingestion parses the body in `get_verified_batch`, after the HMAC check. A normal FastAPI body parameter would be parsed before it.
 - **Middleware order:** `register_error_handling` must run before `CORSMiddleware` is added, otherwise the dashboard cannot read 500 responses.
 - **Startup:** the server refuses to start without `API_KEY` and `API_SECRET`.
@@ -77,12 +77,15 @@ Tracking is opt-in and off by default:
 - **`setEnabled(false)`:** clears the queue and sets `State.isPurgePending`; the flush loop then deletes the persisted events, and a batch being sent at that moment is not persisted. `State.consentPeriod` keeps events started before a withdrawal from being recorded after a new opt-in.
 - **`configure` without consent:** also purges, in case the app was killed before the deletion ran.
 
+Errors (`MotiqError.swift`): every warning and error is a `MotiqError` with a stable `code` and goes through `Motiq.report(_:context:)`. Messages are logged publicly, so they must never contain secrets, signatures, user ids, property values or response bodies; use `MotiqError.cause(of:)` for system errors. Delivered batches are logged at `notice`, because iOS does not store `info` and `debug` permanently.
+
 How the queue flushes:
 - **Triggers:** a flush happens at `batchSize`, after `flushInterval`, on `flush()`, and when the app enters the background (inside a `UIApplication` background task).
 - **Flush loop:** one loop runs at a time; it takes events out of the queue when sending, so events tracked meanwhile wait for the next batch. Only the loop touches `QueueStore`.
-- **Network and 5xx failures:** the batch is persisted to disk; after the next successful send, persisted events are retried in chunks and removed from disk only once delivered.
-- **4xx failures:** the batch is dropped.
-- **`debugMode`:** `DebugEventTransport` dumps the batch to the console instead of sending it.
+- **Delivered:** only a 201, because a proxy or captive portal may answer with another 2xx. Redirects are not followed.
+- **Dropped:** 400, 413, 422 and batches that cannot be encoded, because the same content would fail again.
+- **Kept:** every other failure, including a wrong secret or URL. The batch is persisted to disk; after the next successful send, persisted events are retried in chunks and removed from disk only once delivered. `QueueStore` keeps at most 1000 events and drops the oldest.
+- **`debugMode`:** `DebugEventTransport` dumps the batch to the console instead of sending it and returns `.notSent`, which leaves persisted events alone.
 - **`app_launched` and sessions:** tracked on `willEnterForegroundNotification`, which scene-based apps also receive on the first launch; `didBecomeActive` covers apps without scenes, and `configure` covers a scene that is already active. `State.launchState` prevents duplicates; a new session id starts only when returning from the background. Note that `applicationState` is already `.active` in `App.init`, before any scene exists, so it is not a usable signal. The device snapshot (color scheme and orientation from the active window scene) is taken at that moment; if no network path is known yet, recording waits for it (max 1s).
 
 **Time windows:** analytics never use SQLite's `'now'`. The reference time comes from the `main.get_now` dependency and is passed to `crud`, which computes window bounds in Python in the stored ISO-8601 format, so comparisons are exact to the second.

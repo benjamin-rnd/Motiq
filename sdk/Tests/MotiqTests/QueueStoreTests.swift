@@ -131,4 +131,64 @@ struct QueueStoreTests {
         #expect(temporary.names == ["b"])
     }
 
+    @Test
+    func deletesACorruptFile() throws {
+        // Arrange
+        let temporary = TemporaryStore()
+        temporary.store.save([.stub("a")])
+        try Data("not json".utf8).write(to: temporary.store.fileURL)
+
+        // Act
+        _ = temporary.store.load()
+
+        // Assert
+        #expect(!temporary.fileExists)
+    }
+
+    @Test
+    func appendDoesNotOverwriteAnUnreadableFile() throws {
+        // Arrange
+        let temporary = TemporaryStore()
+        let path = temporary.store.fileURL.path(percentEncoded: false)
+        temporary.store.save([.stub("a")])
+        try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: path)
+
+        // Act
+        let isPersisted = temporary.store.append([.stub("b")])
+
+        // Assert
+        try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: path)
+        #expect(!isPersisted)
+        #expect(temporary.names == ["a"])
+    }
+
+    @Test
+    func appendDropsTheOldestEventsAboveTheLimit() {
+        // Arrange
+        let temporary = TemporaryStore()
+        let store = QueueStore(fileURL: temporary.store.fileURL, maxEvents: 3)
+        store.save([.stub("a"), .stub("b")])
+
+        // Act
+        let isPersisted = store.append([.stub("c"), .stub("d")])
+
+        // Assert
+        #expect(isPersisted)
+        #expect(temporary.names == ["b", "c", "d"])
+    }
+
+    @Test
+    func reportsThatEventsCannotBePersisted() throws {
+        // Arrange
+        let temporary = TemporaryStore()
+        temporary.store.save([.stub("a")])
+        let store = QueueStore(fileURL: temporary.store.fileURL.appending(path: "queue.json"))
+
+        // Act
+        let isPersisted = store.append([.stub("b")])
+
+        // Assert
+        #expect(!isPersisted)
+    }
+
 }
