@@ -33,6 +33,8 @@ SDK (run from the repo root): the package imports UIKit, so it builds only for i
 xcodebuild test -scheme Motiq -destination 'platform=iOS Simulator,name=iPhone 17'
 ```
 
+The only Xcode scheme, `Motiq`, builds the package and runs the tests. It is checked in under `.swiftpm/xcode/xcshareddata/`; the rest of `.swiftpm/` is ignored.
+
 SDK tests (`sdk/Tests/MotiqTests/`) use Swift Testing and run without a host app. CI (`.github/workflows/sdk-ci.yml`) runs them only when `sdk/`, `Package.swift`, `Package.resolved` or the workflow itself changes, on `macos-26` with that image's default Xcode, which can be older than the local one. There is roughly one test file per source file; `TestSupport.swift` holds the shared fakes (`FakeTransport`, `Gate`, `TemporaryStore`) and `Motiq.make`. `HTTPEventTransportTests` stubs the server with a `URLProtocol`. Not covered yet: the lifecycle events.
 
 Dashboard: open `index.html` directly from disk. Base URL and API key are entered in the settings dialog (gear icon) and kept in `localStorage`. As an optional default, copy `dashboard/config.js.example` to `dashboard/config.js` (gitignored) and set `apiKey`/`baseUrl`. A saved setting overrides `config.js`, and a setting saved with its default value is removed from `localStorage`, so `config.js` applies again. The dialog's connection test calls `GET /health`. The API's CORS config allows only origin `null` (a `file://` page) and only `GET` with the `X-API-Key` header, so serving the dashboard from an HTTP origin needs a CORS change.
