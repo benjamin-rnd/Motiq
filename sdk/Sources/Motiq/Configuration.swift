@@ -19,9 +19,11 @@ extension Motiq {
         /// signature that is sent in the `X-Signature` HTTP header of every request.
         public var apiSecret: String
 
-        /// Whether events are attributed to a single app or shared across multiple apps
-        /// on the same Motiq backend. Defaults to ``TrackingMode/singleApp``.
-        public var trackingMode: TrackingMode
+        /// Identifies this app on your Motiq backend. It is sent with every event, so one backend
+        /// can serve several apps. Defaults to the app's bundle identifier.
+        ///
+        /// Must not be empty. Keep it stable: with a new value, the app counts as a different app.
+        public var appID: String
 
         /// The number of queued events that triggers a flush. Defaults to `10`.
         ///
@@ -45,22 +47,21 @@ extension Motiq {
         /// - Parameters:
         ///   - baseURL: The base URL of your self-hosted Motiq backend.
         ///   - apiSecret: The secret used to sign requests sent to your Motiq backend.
-        ///   - trackingMode: Whether events are attributed to a single app or shared across
-        ///     multiple apps. Defaults to ``TrackingMode/singleApp``.
+        ///   - appID: Identifies this app on your Motiq backend. Defaults to the app's bundle identifier.
         ///   - batchSize: The number of queued events that triggers a flush. Defaults to `10`.
         ///   - flushInterval: How long queued events wait before they are flushed. Defaults to 60 seconds.
         ///   - debugMode: Whether event batches are printed instead of being sent. Defaults to `false`.
         public init(
             baseURL: URL,
             apiSecret: String,
-            trackingMode: TrackingMode = .singleApp,
+            appID: String = Bundle.main.bundleIdentifier ?? "Unknown",
             batchSize: Int = 10,
             flushInterval: Duration = .seconds(60),
             debugMode: Bool = false
         ) {
             self.baseURL = baseURL
             self.apiSecret = apiSecret
-            self.trackingMode = trackingMode
+            self.appID = appID
             self.batchSize = batchSize
             self.flushInterval = flushInterval
             self.debugMode = debugMode
@@ -68,27 +69,6 @@ extension Motiq {
 
         var effectiveBatchSize: Int {
             max(1, batchSize)
-        }
-    }
-
-    /// Controls whether events are attributed to a single app or across multiple apps on the same Motiq backend.
-    public enum TrackingMode: Sendable {
-
-        /// Tracks events for this app only. This is the default.
-        case singleApp
-
-        /// Tracks events across multiple apps sharing the same Motiq backend.
-        /// The provided `appId` (e.g. your Bundle ID) is included in every event payload
-        /// and stored in the database, allowing cross-app analysis.
-        ///
-        /// - Parameter appId: A stable identifier for this app, typically the Bundle ID.
-        case crossApp(appId: String)
-
-        var appID: String? {
-            switch self {
-            case .singleApp: nil
-            case .crossApp(let appId): appId
-            }
         }
     }
 
