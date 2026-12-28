@@ -72,19 +72,34 @@ extension Motiq {
         }
     }
 
-    private func deliver(_ batch: [Event]) async {
-        let outcome = await transport.send(batch)
+    private func deliver(_ events: [Event]) async {
+        let batch = Batch(events: events, origin: .new)
+        let outcome = await send(batch)
         guard !isPurgePending else { return }
 
         switch outcome {
         case .delivered:
             await deliverPersistedEvents()
-        case .retryLater(let reason):
-            Self.logger.notice("Batch not delivered (\(reason, privacy: .public)), persisting it for a retry")
-            store.append(batch)
-        case .rejected(let reason):
-            Self.logger.error("Batch rejected (\(reason, privacy: .public)), dropping \(batch.count) events")
+        case .notSent:
+            break
+        case .retryLater(let error):
+            let isPersisted = store.append(events)
+            Self.report(error, context: "\(batch.summary) \(isPersisted ? "kept for a retry" : "lost")")
+        case .rejected(let error):
+            Self.report(error, context: "\(batch.summary) dropped")
         }
+    }
+
+    private func send(_ batch: Batch) async -> DeliveryOutcome {
+        let clock = ContinuousClock()
+        let start = clock.now
+        let outcome = await transport.send(batch.events)
+
+        if outcome == .delivered {
+            let message = batch.deliveredMessage(duration: clock.now - start)
+            Self.logger.notice("\(message, privacy: .public)")
+        }
+        return outcome
     }
 
     private var isPurgePending: Bool {
@@ -96,19 +111,21 @@ extension Motiq {
         var remaining = store.load()
 
         while !remaining.isEmpty, !isPurgePending {
-            let chunk = Array(remaining.prefix(batchSize))
+            let batch = Batch(events: Array(remaining.prefix(batchSize)), origin: .persisted)
 
-            switch await transport.send(chunk) {
+            switch await send(batch) {
             case .delivered:
                 break
-            case .retryLater(let reason):
-                Self.logger.notice("Persisted events not delivered (\(reason, privacy: .public)), keeping them")
+            case .notSent:
                 return
-            case .rejected(let reason):
-                Self.logger.error("Persisted events rejected (\(reason, privacy: .public)), dropping \(chunk.count) events")
+            case .retryLater(let error):
+                Self.report(error, context: "\(batch.summary) kept for a retry")
+                return
+            case .rejected(let error):
+                Self.report(error, context: "\(batch.summary) dropped")
             }
 
-            remaining.removeFirst(chunk.count)
+            remaining.removeFirst(batch.events.count)
             store.save(remaining)
         }
     }
@@ -121,6 +138,28 @@ extension Motiq {
             guard !Task.isCancelled else { return }
             self?.startFlush()
         }
+    }
+
+}
+
+struct Batch {
+
+    enum Origin: String {
+        case new
+        case persisted
+    }
+
+    let id = String(UUID().uuidString.prefix(8))
+    let events: [Event]
+    let origin: Origin
+
+    var summary: String {
+        "Batch \(id) (\(events.count) events, \(origin.rawValue))"
+    }
+
+    func deliveredMessage(duration: Duration) -> String {
+        let milliseconds = Int(duration / .milliseconds(1))
+        return "\(summary) delivered: HTTP \(HTTPEventTransport.acceptedStatus), \(milliseconds) ms"
     }
 
 }

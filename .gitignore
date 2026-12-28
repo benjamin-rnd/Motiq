@@ -3,12 +3,12 @@
 *.xcodeproj/
 *.xcworkspace/
 DerivedData/
-.swiftpm/
 /Packages
-xcuserdata/
-.swiftpm/configuration/registries.json
-.swiftpm/xcode/package.xcworkspace/contents.xcworkspacedata
-.netrc
+**/.swiftpm/*
+# Only the shared Xcode scheme is checked in
+!/.swiftpm/xcode/
+/.swiftpm/xcode/*
+!/.swiftpm/xcode/xcshareddata/
 
 # Python
 __pycache__/
@@ -16,17 +16,12 @@ __pycache__/
 .venv/
 venv/
 
-# Environments
-.env
-.envrc
-.venv
-env/
-
 # OS / Editor
 .DS_Store
 .vscode/
 
 # Other
-*.db
+.env
 config.js
+*.db
 CLAUDE.local.md

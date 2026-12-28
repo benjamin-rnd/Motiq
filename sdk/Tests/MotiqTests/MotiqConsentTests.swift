@@ -196,7 +196,7 @@ struct MotiqConsentTests {
     func disablingWhileSendingDoesNotPersistTheFailedBatch() async {
         // Arrange
         let gate = Gate()
-        let transport = FakeTransport(outcomes: [.retryLater(reason: "offline")], gate: gate)
+        let transport = FakeTransport(outcomes: [.retryLater(.networkFailed(cause: "offline"))], gate: gate)
         let motiq = Motiq.make(transport: transport, store: temporary.store)
         motiq.track("sending")
         let task = motiq.startFlush()
@@ -237,7 +237,7 @@ struct MotiqConsentTests {
     func enablingAgainWhileSendingKeepsOnlyNewEvents() async {
         // Arrange
         let gate = Gate()
-        let transport = FakeTransport(outcomes: [.retryLater(reason: "offline")], gate: gate)
+        let transport = FakeTransport(outcomes: [.retryLater(.networkFailed(cause: "offline"))], gate: gate)
         let motiq = Motiq.make(transport: transport, store: temporary.store)
         motiq.track("sending")
         let task = motiq.startFlush()
