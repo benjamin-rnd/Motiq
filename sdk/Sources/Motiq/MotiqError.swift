@@ -12,6 +12,7 @@ enum MotiqError: Error, Equatable {
     case notConfigured
     case alreadyConfigured
     case propertyNotEncodable(property: String, event: String)
+    case reservedEventName(String)
 
     // Delivery
     case encodingFailed
@@ -34,6 +35,7 @@ enum MotiqError: Error, Equatable {
         case .notConfigured: "not_configured"
         case .alreadyConfigured: "already_configured"
         case .propertyNotEncodable: "property_not_encodable"
+        case .reservedEventName: "reserved_event_name"
         case .encodingFailed: "encoding_failed"
         case .networkFailed: "network_failed"
         case .serverUnavailable: "server_unavailable"
@@ -57,6 +59,8 @@ enum MotiqError: Error, Equatable {
             "Motiq.configure(_:) was called more than once; the call is ignored"
         case .propertyNotEncodable(let property, let event):
             "Dropped property \(property) of event \(event): not encodable as JSON"
+        case .reservedEventName(let name):
+            "Dropped event \(name): the name is reserved for an event Motiq records by itself"
         case .encodingFailed:
             "The batch cannot be encoded as JSON"
         case .networkFailed(let cause):
