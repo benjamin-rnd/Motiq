@@ -27,31 +27,21 @@ struct ModelsTests {
     @Test
     func eventUsesTheKeysTheAPIExpects() throws {
         // Arrange
-        let event = Event.stub("tapped", appID: "com.example.app", properties: ["screen": "home"])
+        let event = Event.stub("tapped", properties: ["screen": "home"])
 
         // Act
         let json = try jsonObject(event)
 
         // Assert
-        #expect(Set(json.keys) == ["event_name", "user_id", "session_id", "app_id", "timestamp", "properties"])
+        let keys: Set = ["event_id", "event_name", "user_id", "session_id", "app_id", "timestamp", "properties"]
+        #expect(Set(json.keys) == keys)
+        #expect(json["event_id"] as? String == "event-1")
         #expect(json["event_name"] as? String == "tapped")
         #expect(json["user_id"] as? String == "user-1")
         #expect(json["session_id"] as? String == "session-1")
         #expect(json["app_id"] as? String == "com.example.app")
-        #expect(json["timestamp"] as? String == "2026-01-02T03:04:05Z")
+        #expect(json["timestamp"] as? String == "2026-01-02T03:04:05.678Z")
         #expect(json["properties"] as? [String: String] == ["screen": "home"])
-    }
-
-    @Test
-    func eventOmitsMissingAppID() throws {
-        // Arrange
-        let event = Event.stub(appID: nil)
-
-        // Act
-        let json = try jsonObject(event)
-
-        // Assert
-        #expect(json["app_id"] == nil)
     }
 
     @Test
