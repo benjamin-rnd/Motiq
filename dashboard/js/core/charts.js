@@ -100,12 +100,14 @@ const Charts = (() => {
   // MARK: Data
   // Turns an API breakdown ({ percentage: { key: pct }, absolute: { key: n } })
   // into a series.
-  //   keys:  which keys to show, in this order (default: all, as sent)
+  //   keys:  which keys to show, in this order (default: all, as sent).
+  //          Keys the API did not send are left out, so a breakdown without
+  //          data gives an empty series
   //   label: turns a key into its label (default: the key itself)
   //   sort:  true for largest share first, or a compare function for keys
   //          (e.g. Charts.newestVersionFirst)
   function series(breakdown, { keys = Object.keys(breakdown.percentage), label = (key) => key, sort = false } = {}) {
-    const rows = keys.map((key) => ({
+    const rows = keys.filter((key) => key in breakdown.percentage).map((key) => ({
       key,
       label:    label(key),
       value:    breakdown.percentage[key],
