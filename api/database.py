@@ -1,21 +1,27 @@
-from sqlalchemy import create_engine
+from sqlalchemy import Engine, create_engine, event
 from sqlalchemy.orm import declarative_base
 from sqlalchemy.orm import sessionmaker
 
-DATABASE_URL = "sqlite:///./database.db"
-READONLY_DATABASE_URL = "sqlite:///file:./database.db?mode=ro&uri=true"
+DATABASE_PATH = "./database.db"
+BUSY_TIMEOUT_SECONDS = 5
 
-engine = create_engine(
-    DATABASE_URL,
-    connect_args={"check_same_thread": False},
-    hide_parameters=True
-)
+def create_sqlite_engine(path: str, readonly: bool = False) -> Engine:
+    url = f"sqlite:///file:{path}?mode=ro&uri=true" if readonly else f"sqlite:///{path}"
+    new_engine = create_engine(
+        url,
+        connect_args={"check_same_thread": False, "timeout": BUSY_TIMEOUT_SECONDS},
+        hide_parameters=True
+    )
+    if not readonly:
+        event.listen(new_engine, "connect", _configure_connection)
+    return new_engine
 
-readonly_engine = create_engine(
-    READONLY_DATABASE_URL,
-    connect_args={"check_same_thread": False},
-    hide_parameters=True
-)
+def _configure_connection(connection, _):
+    connection.execute("PRAGMA journal_mode = WAL")
+    connection.execute("PRAGMA foreign_keys = ON")
+
+engine = create_sqlite_engine(DATABASE_PATH)
+readonly_engine = create_sqlite_engine(DATABASE_PATH, readonly=True)
 
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 ReadonlySessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=readonly_engine)

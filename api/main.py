@@ -4,7 +4,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Annotated
 
-from fastapi import APIRouter, FastAPI, Depends, Query, status
+from fastapi import APIRouter, FastAPI, Depends, Query, Request, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import ValidationError
@@ -13,8 +13,8 @@ from sqlalchemy.orm import Session
 import crud
 from auth import get_verified_body, verify_api_key, verify_credentials_configured
 from database import Base, engine, get_db, get_readonly_db
-from errors import register_error_handling
-from pydantic_schemas import EventBatch
+from errors import register_error_handling, report_rejected_events
+from pydantic_schemas import Event, EventBatch
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -37,17 +37,37 @@ app.add_middleware(
 
 v1 = APIRouter(prefix="/v1")
 
+def get_now() -> datetime:
+    return datetime.now(timezone.utc)
+
+Now = Annotated[datetime, Depends(get_now)]
+
 # MARK: POST
-def get_verified_batch(body: bytes = Depends(get_verified_body)) -> EventBatch:
+def get_verified_events(request: Request, received_at: Now, body: bytes = Depends(get_verified_body)) -> list[Event]:
     try:
-        return EventBatch.model_validate_json(body)
+        batch = EventBatch.model_validate_json(body)
     except ValidationError as exc:
-        errors = [{**error, "loc": ("body", *error["loc"])} for error in exc.errors()]
-        raise RequestValidationError(errors) from None
+        raise RequestValidationError(_with_location(exc, "body")) from None
+
+    events, errors = [], []
+    for index, item in enumerate(batch.events):
+        try:
+            events.append(Event.model_validate(item, context={"received_at": received_at}))
+        except ValidationError as exc:
+            errors += _with_location(exc, "body", "events", index)
+
+    if errors and not events:
+        raise RequestValidationError(errors)
+    if errors:
+        report_rejected_events(request, len(batch.events) - len(events), errors)
+    return events
+
+def _with_location(exc: ValidationError, *location: str | int) -> list[dict]:
+    return [{**error, "loc": (*location, *error["loc"])} for error in exc.errors()]
 
 @v1.post("/events/batch", status_code=status.HTTP_201_CREATED)
-def add_event_batch(batch: EventBatch = Depends(get_verified_batch), db: Session = Depends(get_db)):
-    crud.create_event(db, batch)
+def add_event_batch(received_at: Now, events: list[Event] = Depends(get_verified_events), db: Session = Depends(get_db)):
+    crud.create_events(db, events, received_at)
 
 # MARK: GET
 @app.get("/health", status_code=status.HTTP_200_OK)
@@ -58,11 +78,6 @@ def check_health(key: str = Depends(verify_api_key)):
 
 AppId = Annotated[str | None, Query(min_length=1, description="Only count events of this app")]
 RequiredAppId = Annotated[str, Query(min_length=1, description="Only count events of this app")]
-
-def get_now() -> datetime:
-    return datetime.now(timezone.utc)
-
-Now = Annotated[datetime, Depends(get_now)]
 
 @v1.get("/analytics/apps", status_code=status.HTTP_200_OK)
 def get_apps(db: Session = Depends(get_readonly_db), key: str = Depends(verify_api_key)):
@@ -88,7 +103,7 @@ def get_session_summary(now: Now, app_id: AppId = None, db: Session = Depends(ge
 
 @v1.get("/analytics/devices/breakdown", status_code=status.HTTP_200_OK)
 def get_device_breakdown(app_id: AppId = None, db: Session = Depends(get_readonly_db), key: str = Depends(verify_api_key)):
-    return crud.get_property_breakdown(db, "device_model", app_id)
+    return crud.get_device_property_breakdown(db, "device_model", app_id)
 
 @v1.get("/analytics/app-versions/breakdown", status_code=status.HTTP_200_OK)
 def get_app_version_breakdown(now: Now, app_id: RequiredAppId, db: Session = Depends(get_readonly_db), key: str = Depends(verify_api_key)):
@@ -97,11 +112,11 @@ def get_app_version_breakdown(now: Now, app_id: RequiredAppId, db: Session = Dep
 @v1.get("/analytics/environment/breakdown", status_code=status.HTTP_200_OK)
 def get_environment_breakdown(app_id: AppId = None, db: Session = Depends(get_readonly_db), key: str = Depends(verify_api_key)):
     return {
-        "os_version": crud.get_property_breakdown(db, "os_version", app_id),
-        "color_scheme": crud.get_property_breakdown(db, "color_scheme", app_id),
-        "orientation": crud.get_property_breakdown(db, "orientation", app_id),
-        "connectivity": crud.get_property_breakdown(db, "connectivity", app_id),
-        "accessibility_features": crud.get_accessbility_features(db, app_id)
+        "os_version": crud.get_device_property_breakdown(db, "os_version", app_id),
+        "color_scheme": crud.get_device_property_breakdown(db, "color_scheme", app_id),
+        "orientation": crud.get_device_property_breakdown(db, "orientation", app_id),
+        "connectivity": crud.get_device_property_breakdown(db, "connectivity", app_id),
+        "accessibility_features": crud.get_accessibility_features(db, app_id)
     }
 
 app.include_router(v1)
