@@ -196,7 +196,8 @@ struct MotiqFlushTests {
     @Test
     func resendsPersistedEventsInChunksAfterADelivery() async {
         // Arrange
-        temporary.store.save(["p1", "p2", "p3", "p4", "p5"].map { .stub($0) })
+        let persisted = (0..<250).map { "p\($0)" }
+        temporary.store.save(persisted.map { .stub($0) })
         let transport = FakeTransport()
         let motiq = Motiq.make(transport: transport, store: temporary.store, batchSize: 2)
         motiq.track("new")
@@ -205,7 +206,29 @@ struct MotiqFlushTests {
         await motiq.startFlush()?.value
 
         // Assert
-        #expect(transport.batchNames == [["new"], ["p1", "p2"], ["p3", "p4"], ["p5"]])
+        #expect(transport.batchNames == [
+            ["new"],
+            Array(persisted[0..<100]),
+            Array(persisted[100..<200]),
+            Array(persisted[200..<250])
+        ])
+        #expect(!temporary.fileExists)
+    }
+
+    @Test
+    func resendsInChunksOfTheBatchSizeWhenItIsLarger() async {
+        // Arrange
+        let persisted = (0..<200).map { "p\($0)" }
+        temporary.store.save(persisted.map { .stub($0) })
+        let transport = FakeTransport()
+        let motiq = Motiq.make(transport: transport, store: temporary.store, batchSize: 150)
+        motiq.track("new")
+
+        // Act
+        await motiq.startFlush()?.value
+
+        // Assert
+        #expect(transport.batchNames == [["new"], Array(persisted[0..<150]), Array(persisted[150..<200])])
         #expect(!temporary.fileExists)
     }
 
@@ -228,7 +251,8 @@ struct MotiqFlushTests {
     @Test
     func keepsPersistedEventsThatWereNotDelivered() async {
         // Arrange
-        temporary.store.save(["p1", "p2", "p3", "p4", "p5"].map { .stub($0) })
+        let persisted = (0..<250).map { "p\($0)" }
+        temporary.store.save(persisted.map { .stub($0) })
         let transport = FakeTransport(outcomes: [.delivered, .delivered, .retryLater(.networkFailed(cause: "offline"))])
         let motiq = Motiq.make(transport: transport, store: temporary.store, batchSize: 2)
         motiq.track("new")
@@ -237,14 +261,15 @@ struct MotiqFlushTests {
         await motiq.startFlush()?.value
 
         // Assert
-        #expect(transport.batchNames == [["new"], ["p1", "p2"], ["p3", "p4"]])
-        #expect(temporary.names == ["p3", "p4", "p5"])
+        #expect(transport.batchNames == [["new"], Array(persisted[0..<100]), Array(persisted[100..<200])])
+        #expect(temporary.names == Array(persisted[100...]))
     }
 
     @Test
     func dropsRejectedPersistedEventsAndContinues() async {
         // Arrange
-        temporary.store.save(["p1", "p2", "p3"].map { .stub($0) })
+        let persisted = (0..<150).map { "p\($0)" }
+        temporary.store.save(persisted.map { .stub($0) })
         let transport = FakeTransport(outcomes: [.delivered, .rejected(.batchRejected(status: 422, apiCode: nil))])
         let motiq = Motiq.make(transport: transport, store: temporary.store, batchSize: 2)
         motiq.track("new")
@@ -253,7 +278,7 @@ struct MotiqFlushTests {
         await motiq.startFlush()?.value
 
         // Assert
-        #expect(transport.batchNames == [["new"], ["p1", "p2"], ["p3"]])
+        #expect(transport.batchNames == [["new"], Array(persisted[0..<100]), Array(persisted[100..<150])])
         #expect(!temporary.fileExists)
     }
 

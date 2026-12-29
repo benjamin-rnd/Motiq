@@ -7,6 +7,8 @@ import Foundation
 
 extension Motiq {
 
+    static let defaultResendBatchSize = 100
+
     @discardableResult
     func startFlush() -> Task<Void, Never>? {
         guard configuration != nil else { return nil }
@@ -108,7 +110,7 @@ extension Motiq {
     }
 
     private func deliverPersistedEvents() async {
-        let batchSize = configuration?.effectiveBatchSize ?? 1
+        let batchSize = max(Self.defaultResendBatchSize, configuration?.effectiveBatchSize ?? 1)
         var remaining = store.load()
 
         while !remaining.isEmpty, !isPurgePending {
