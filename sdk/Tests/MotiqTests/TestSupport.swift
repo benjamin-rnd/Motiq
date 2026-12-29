@@ -124,15 +124,16 @@ extension Event {
 
     static func stub(
         _ name: String = "event",
-        appID: String? = nil,
+        appID: String = "com.example.app",
         properties: [String: AnyCodable] = [:]
     ) -> Event {
         Event(
+            id: "event-1",
             name: name,
             userID: "user-1",
             sessionID: "session-1",
             appID: appID,
-            timestamp: "2026-01-02T03:04:05Z",
+            timestamp: "2026-01-02T03:04:05.678Z",
             properties: properties
         )
     }
@@ -161,7 +162,6 @@ extension Motiq {
         store: QueueStore,
         consent: TemporaryConsent = TemporaryConsent(isEnabled: true),
         makeDeviceContext: @escaping @MainActor @Sendable () -> DeviceContext = { .stub },
-        trackingMode: TrackingMode = .singleApp,
         batchSize: Int = 100,
         flushInterval: Duration = .seconds(3600)
     ) -> Motiq {
@@ -169,7 +169,7 @@ extension Motiq {
             configuration: Configuration(
                 baseURL: URL(string: "https://analytics.example.com")!,
                 apiSecret: "secret",
-                trackingMode: trackingMode,
+                appID: "com.example.app",
                 batchSize: batchSize,
                 flushInterval: flushInterval
             ),

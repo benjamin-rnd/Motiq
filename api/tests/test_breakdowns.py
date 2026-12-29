@@ -1,11 +1,9 @@
-import json
 from datetime import timedelta
+from uuid import uuid4
 
 from fastapi.testclient import TestClient
-from sqlalchemy import text
 
-from orm_models import Event
-from tests.helpers import iso, key
+from tests.helpers import key
 from tests.seed import FIXED_NOW, MAIN_APP, OTHER_APP
 
 def test_get_device_breakdown(client: TestClient):
@@ -57,10 +55,10 @@ def test_get_environment_breakdown(client: TestClient):
     }
     assert response.json()["color_scheme"]["absolute"] == { "dark": 46, "light": 92 }
     assert response.json()["color_scheme"]["percentage"] == { "dark": 33.3, "light": 66.7 }
-    assert response.json()["orientation"]["absolute"] == { "landscape": 61, "portrait": 132 }
-    assert response.json()["orientation"]["percentage"] == { "landscape": 31.6, "portrait": 68.4 }
-    assert response.json()["connectivity"]["absolute"] == { "cellular": 94, "wifi": 135 }
-    assert response.json()["connectivity"]["percentage"] == { "cellular": 41.0, "wifi": 59.0 }
+    assert response.json()["orientation"]["absolute"] == { "landscape": 21, "portrait": 117 }
+    assert response.json()["orientation"]["percentage"] == { "landscape": 15.2, "portrait": 84.8 }
+    assert response.json()["connectivity"]["absolute"] == { "cellular": 29, "wifi": 109 }
+    assert response.json()["connectivity"]["percentage"] == { "cellular": 21.0, "wifi": 79.0 }
     assert response.json()["accessibility_features"]["absolute"] == {
         "bold_text": 13, "darker_system_colors": 3, "reduce_motion": 9, "reduce_transparency": 7, "voice_over": 2
     }
@@ -85,20 +83,37 @@ def test_get_app_version_breakdown(client: TestClient):
     assert response.json()["percentage"] == { "3.1.0": 7.6, "3.1.4": 18.9, "3.2.0": 56.1, "3.2.1": 17.4 }
     assert sum(response.json()["absolute"].values()) == 132  # the monthly active users
 
-def test_get_app_version_breakdown_counts_current_version_only(client: TestClient, db):
-    test_placeholder = "app_version_test_updated_user"
-    for moment, version in [(FIXED_NOW - timedelta(days=3), "3.2.0"), (FIXED_NOW - timedelta(hours=1), "3.2.1")]:
-        db.add(Event(event_name="app_launched", user_id=test_placeholder, session_id=f"{test_placeholder}-{version}",
-            app_id=MAIN_APP, timestamp=iso(moment), properties=json.dumps({"app_version": version})))
-    db.commit()
+def test_breakdowns_count_only_the_latest_session_of_a_user(client: TestClient, store, make_event):
+    # Arrange
+    old = {"app_version": "3.2.0", "os_version": "26.4.1", "accessibility_features": ["bold_text"]}
+    new = {"app_version": "3.2.1", "os_version": "26.5", "accessibility_features": ["voice_over"]}
 
-    response = client.get(f"/v1/analytics/app-versions/breakdown?app_id={MAIN_APP}", headers={"X-API-Key": key})
+    # Act: the newer launch arrives first
+    store(make_event("app_launched", FIXED_NOW - timedelta(hours=1), session_id=str(uuid4()), properties=new))
+    store(make_event("app_launched", FIXED_NOW - timedelta(days=3), session_id=str(uuid4()), properties=old))
 
-    # teardown
-    db.execute(text(f"DELETE FROM events WHERE user_id = '{test_placeholder}'"))
-    db.commit()
+    # Assert
+    versions = client.get(f"/v1/analytics/app-versions/breakdown?app_id={MAIN_APP}", headers={"X-API-Key": key}).json()
+    environment = client.get(f"/v1/analytics/environment/breakdown?app_id={MAIN_APP}", headers={"X-API-Key": key}).json()
+    assert versions["absolute"] == { "3.1.0": 10, "3.1.4": 25, "3.2.0": 74, "3.2.1": 24 }
+    assert environment["os_version"]["absolute"]["26.4.1"] == 43
+    assert environment["os_version"]["absolute"]["26.5"] == 32
+    assert environment["accessibility_features"]["absolute"]["bold_text"] == 13
+    assert environment["accessibility_features"]["absolute"]["voice_over"] == 3
 
-    assert response.json()["absolute"] == { "3.1.0": 10, "3.1.4": 25, "3.2.0": 74, "3.2.1": 24 }
+def test_breakdowns_skip_unknown_values(client: TestClient, store, make_event):
+    # Arrange
+    url = f"/v1/analytics/devices/breakdown?app_id={MAIN_APP}"
+    before = client.get(url, headers={"X-API-Key": key}).json()
+
+    # Act: one session without a launch and one launch without a device model
+    store(
+        make_event("tapped", FIXED_NOW - timedelta(hours=2), session_id=str(uuid4())),
+        make_event("app_launched", FIXED_NOW - timedelta(hours=1), session_id=str(uuid4()))
+    )
+
+    # Assert
+    assert client.get(url, headers={"X-API-Key": key}).json() == before
 
 def test_get_app_version_breakdown_other_app(client: TestClient):
     response = client.get(f"/v1/analytics/app-versions/breakdown?app_id={OTHER_APP}", headers={"X-API-Key": key})

@@ -20,7 +20,7 @@ struct ConfigurationTests {
         // Assert
         #expect(configuration.baseURL == baseURL)
         #expect(configuration.apiSecret == "secret")
-        #expect(configuration.trackingMode.appID == nil)
+        #expect(configuration.appID == Bundle.main.bundleIdentifier)
         #expect(configuration.batchSize == 10)
         #expect(configuration.flushInterval == .seconds(60))
         #expect(configuration.debugMode == false)
@@ -37,30 +37,6 @@ struct ConfigurationTests {
 
         // Assert
         #expect(effectiveBatchSize == expected)
-    }
-
-    @Test
-    func singleAppModeHasNoAppID() {
-        // Arrange
-        let mode = Motiq.TrackingMode.singleApp
-
-        // Act
-        let appID = mode.appID
-
-        // Assert
-        #expect(appID == nil)
-    }
-
-    @Test
-    func crossAppModeProvidesTheAppID() {
-        // Arrange
-        let mode = Motiq.TrackingMode.crossApp(appId: "com.example.app")
-
-        // Act
-        let appID = mode.appID
-
-        // Assert
-        #expect(appID == "com.example.app")
     }
 
 }

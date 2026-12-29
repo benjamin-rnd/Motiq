@@ -17,15 +17,18 @@ sends:
     or weeks if they turned off automatic updates
 """
 
-import json
 import math
 import random
 import uuid
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 
-from sqlalchemy import text
+from sqlalchemy import delete
 from sqlalchemy.orm import Session
+
+import crud
+from orm_models import User as UserModel
+from pydantic_schemas import Event
 
 # The "now" of the tests: conftest.py overrides main.get_now with it.
 # A Monday afternoon, so "today" already has activity.
@@ -94,7 +97,7 @@ class AppProfile:
         """The version a user runs on a day: the newest one out by then that they
         installed with the app, or updated to update_lag days after its release."""
         installed = [version for version, released in self.releases
-                     if released >= days_ago and (released >= first_seen or released - update_lag >= days_ago)]
+            if released >= days_ago and (released >= first_seen or released - update_lag >= days_ago)]
         return installed[-1]
 
 APPS = {
@@ -102,14 +105,14 @@ APPS = {
         MAIN_APP,
         screens=["home", "search", "detail", "favorites", "settings"],
         buttons=[("search_button", "home"), ("filter_button", "search"),
-                 ("add_to_favorites", "detail"), ("share_button", "detail")],
+            ("add_to_favorites", "detail"), ("share_button", "detail")],
         releases=[("3.0.2", 60), ("3.1.0", 38), ("3.1.4", 24), ("3.2.0", 10), ("3.2.1", 2)],
     ),
     OTHER_APP: AppProfile(
         OTHER_APP,
         screens=["dashboard", "editor", "library", "settings"],
         buttons=[("new_document", "dashboard"), ("export_button", "editor"),
-                 ("import_button", "library")],
+            ("import_button", "library")],
         releases=[("1.3.0", 70), ("1.4.0", 40), ("1.4.1", 30), ("1.4.2", 12)],
     ),
 }
@@ -233,19 +236,16 @@ def generate_events(now: datetime) -> list[dict]:
         events += _app_usage(rng, APPS[MAIN_APP], user, now)
     for user in other_users:
         events += _app_usage(rng, APPS[OTHER_APP], user, now)
-    return events
+
+    # A separate generator, so the ids do not influence the other values
+    id_rng = random.Random(RANDOM_SEED)
+    return [{"event_id": _uuid(id_rng), **event} for event in events]
 
 # MARK: Seeding
 def seed(db: Session, now: datetime) -> None:
-    """Replaces all events with the sample data, generated relative to `now`."""
-    rows = [{**event, "properties": json.dumps(event["properties"])} for event in generate_events(now)]
+    """Replaces all data with the sample data, generated relative to `now` and stored like a batch from the SDK."""
+    events = [Event.model_validate(event, context={"received_at": now}) for event in generate_events(now)]
 
-    db.execute(text("DELETE FROM events"))
-    db.execute(
-        text("""
-            INSERT INTO events (event_name, user_id, session_id, app_id, timestamp, properties)
-            VALUES (:event_name, :user_id, :session_id, :app_id, :timestamp, :properties)
-        """),
-        rows,
-    )
+    db.execute(delete(UserModel))
     db.commit()
+    crud.create_events(db, events, received_at=now)

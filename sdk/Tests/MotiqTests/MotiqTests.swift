@@ -32,12 +32,13 @@ struct MotiqTests {
         // Assert
         let events = queuedEvents(of: motiq)
         let event = try #require(events.first)
-        let timestamp = try Date(event.timestamp, strategy: .iso8601)
+        let timestamp = try Date(event.timestamp, strategy: Event.timestampFormat)
         #expect(events.count == 1)
         #expect(event.name == "tapped")
         #expect(event.userID == "user-1")
         #expect(event.sessionID == sessionID)
-        #expect(event.appID == nil)
+        #expect(UUID(uuidString: event.id) != nil)
+        #expect(event.appID == "com.example.app")
         #expect(event.properties == ["screen": "home", "count": 3])
         #expect(timestamp > before.addingTimeInterval(-1))
         #expect(timestamp <= Date())
@@ -49,28 +50,51 @@ struct MotiqTests {
         let motiq = Motiq.make(transport: transport, store: temporary.store)
 
         // Act
-        motiq.record("event", properties: [:], timestamp: Date(timeIntervalSince1970: 0), sessionID: "fixed")
+        motiq.record("event", properties: [:], timestamp: Date(timeIntervalSince1970: 0.5), sessionID: "fixed")
 
         // Assert
         let event = try #require(queuedEvents(of: motiq).first)
-        #expect(event.timestamp == "1970-01-01T00:00:00Z")
+        #expect(event.timestamp == "1970-01-01T00:00:00.500Z")
         #expect(event.sessionID == "fixed")
     }
 
     @Test
-    func crossAppModeAddsTheAppID() {
+    func everyEventHasItsOwnID() {
         // Arrange
-        let motiq = Motiq.make(
-            transport: transport,
-            store: temporary.store,
-            trackingMode: .crossApp(appId: "com.example.app")
-        )
+        let motiq = Motiq.make(transport: transport, store: temporary.store)
 
         // Act
         motiq.track("event")
+        motiq.track("event")
 
         // Assert
-        #expect(queuedEvents(of: motiq).map(\.appID) == ["com.example.app"])
+        #expect(Set(queuedEvents(of: motiq).map(\.id)).count == 2)
+    }
+
+    @Test(arguments: ["app_launched", "app_backgrounded"])
+    func trackDropsReservedNames(name: String) {
+        // Arrange
+        let motiq = Motiq.make(transport: transport, store: temporary.store)
+
+        // Act
+        motiq.track(name)
+        motiq.track("custom")
+
+        // Assert
+        #expect(motiq.queuedNames == ["custom"])
+    }
+
+    @Test
+    func enteringTheBackgroundRecordsAnEvent() async {
+        // Arrange
+        let motiq = Motiq.make(transport: transport, store: temporary.store)
+
+        // Act
+        motiq.handleDidEnterBackground()
+        await transport.waitForBatches(1)
+
+        // Assert
+        #expect(transport.batchNames == [["app_backgrounded"]])
     }
 
     @Test

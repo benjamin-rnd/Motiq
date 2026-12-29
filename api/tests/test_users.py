@@ -1,10 +1,9 @@
 from datetime import timedelta
+from uuid import uuid4
 
 from fastapi.testclient import TestClient
-from sqlalchemy import text
 
-from orm_models import Event
-from tests.helpers import iso, key
+from tests.helpers import key
 from tests.seed import FIXED_NOW, MAIN_APP, OTHER_APP
 
 def test_analytics_unauthorized(client: TestClient):
@@ -31,37 +30,54 @@ def test_get_dau_mau_all_apps(client: TestClient):
     assert response.status_code == 200
     assert response.json() == {"dau": 25, "mau": 158}
 
-def test_get_dau_mau_all_apps_includes_events_without_app_id(client: TestClient, db):
-    test_placeholder = "dau_test_without_app_id"
-    db.add(Event(event_name="app_launched", user_id=test_placeholder, session_id=test_placeholder,
-        app_id=None, timestamp=iso(FIXED_NOW - timedelta(hours=1)), properties="{}"))
-    db.commit()
-
-    response_all = client.get("/v1/analytics/users/active", headers={"X-API-Key": key})
-    response_main = client.get(f"/v1/analytics/users/active?app_id={MAIN_APP}", headers={"X-API-Key": key})
-
-    # teardown
-    db.execute(text(f"DELETE FROM events WHERE user_id = '{test_placeholder}'"))
-    db.commit()
-
-    assert response_all.json() == {"dau": 26, "mau": 159}
-    assert response_main.json() == {"dau": 17, "mau": 132}
-
-def test_get_dau_mau_window_is_exact(client: TestClient, db):
-    inside, outside = "mau_test_inside", "mau_test_outside"
+def test_get_dau_mau_window_is_exact(client: TestClient, store, make_event):
+    # Arrange
     window_start = FIXED_NOW - timedelta(days=30)
-    for user_id, moment in [(inside, window_start + timedelta(seconds=1)), (outside, window_start - timedelta(seconds=1))]:
-        db.add(Event(event_name="app_launched", user_id=user_id, session_id=user_id,
-            app_id=MAIN_APP, timestamp=iso(moment), properties="{}"))
-    db.commit()
+    before = client.get("/v1/analytics/users/active", headers={"X-API-Key": key}).json()["mau"]
 
-    response = client.get(f"/v1/analytics/users/active?app_id={MAIN_APP}", headers={"X-API-Key": key})
+    # Act
+    store(make_event("tapped", window_start - timedelta(milliseconds=1)))
+    outside = client.get("/v1/analytics/users/active", headers={"X-API-Key": key}).json()["mau"]
+    store(make_event("tapped", window_start))
+    inside = client.get("/v1/analytics/users/active", headers={"X-API-Key": key}).json()["mau"]
 
-    # teardown
-    db.execute(text(f"DELETE FROM events WHERE user_id IN ('{inside}', '{outside}')"))
-    db.commit()
+    # Assert
+    assert outside == before
+    assert inside == before + 1
 
-    assert response.json()["mau"] == 133
+def test_dau_starts_at_midnight_utc(client: TestClient, store, make_event):
+    # Arrange
+    midnight = FIXED_NOW.replace(hour=0)
+    before = client.get("/v1/analytics/users/active", headers={"X-API-Key": key}).json()["dau"]
+
+    # Act
+    store(make_event("tapped", midnight - timedelta(milliseconds=1)))
+    yesterday = client.get("/v1/analytics/users/active", headers={"X-API-Key": key}).json()["dau"]
+    store(make_event("tapped", midnight))
+    today = client.get("/v1/analytics/users/active", headers={"X-API-Key": key}).json()["dau"]
+
+    # Assert
+    assert yesterday == before
+    assert today == before + 1
+
+def test_new_user_of_one_app_is_returning_across_all_apps(client: TestClient, store, make_event):
+    # Arrange
+    url = "/v1/analytics/users/new-vs-returning?days=7"
+    main_url = f"{url}&app_id={MAIN_APP}"
+    before_all = client.get(url, headers={"X-API-Key": key}).json()["absolute"]
+    before_main = client.get(main_url, headers={"X-API-Key": key}).json()["absolute"]
+
+    # Act
+    store(
+        make_event("tapped", FIXED_NOW - timedelta(days=20), app_id=OTHER_APP, session_id=str(uuid4())),
+        make_event("tapped", FIXED_NOW - timedelta(days=1), app_id=MAIN_APP, session_id=str(uuid4()))
+    )
+    after_all = client.get(url, headers={"X-API-Key": key}).json()["absolute"]
+    after_main = client.get(main_url, headers={"X-API-Key": key}).json()["absolute"]
+
+    # Assert
+    assert after_all == {**before_all, "returning_users": before_all["returning_users"] + 1}
+    assert after_main == {**before_main, "new_users": before_main["new_users"] + 1}
 
 def test_get_new_vs_returning_users(client: TestClient):
     response_last7d = client.get(f"/v1/analytics/users/new-vs-returning?days=7&app_id={MAIN_APP}", headers={"X-API-Key": key})

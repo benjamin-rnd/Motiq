@@ -39,16 +39,17 @@ struct QueueStoreTests {
         let temporary = TemporaryStore()
 
         // Act
-        temporary.store.save([.stub("a", appID: "com.example.app", properties: ["count": 3]), .stub("b")])
+        temporary.store.save([.stub("a", properties: ["count": 3]), .stub("b")])
         let events = temporary.store.load()
 
         // Assert
         let first = try #require(events.first)
         #expect(events.map(\.name) == ["a", "b"])
+        #expect(first.id == "event-1")
         #expect(first.userID == "user-1")
         #expect(first.sessionID == "session-1")
         #expect(first.appID == "com.example.app")
-        #expect(first.timestamp == "2026-01-02T03:04:05Z")
+        #expect(first.timestamp == "2026-01-02T03:04:05.678Z")
         #expect(first.properties == ["count": 3])
     }
 

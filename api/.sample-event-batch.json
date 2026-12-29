@@ -1,10 +1,12 @@
 {
     "events": [
         {
+            "event_id": "3F2504E0-4F89-41D3-9A0C-0305E82C3301",
             "event_name": "app_launched",
             "user_id": "A1B2C3D4-E5F6-7890-ABCD-EF1234567890",
             "session_id": "F9E8D7C6-B5A4-3210-FEDC-BA9876543210",
-            "timestamp": "2026-06-13T11:30:00Z",
+            "app_id": "com.example.app",
+            "timestamp": "2026-06-13T11:30:00.000Z",
             "properties": {
                 "device_model": "iPhone 15",
                 "os_version": "iOS 26.4",
@@ -12,24 +14,28 @@
                 "color_scheme": "dark",
                 "orientation": "portrait",
                 "connectivity": "wifi",
-                "accessibility_features": ["voiceover", "larger_text"]
+                "accessibility_features": ["voice_over", "bold_text"]
             }
         },
         {
+            "event_id": "7D444840-9DC0-41D1-B245-5FFDCE74FAD2",
             "event_name": "button_tapped",
             "user_id": "A1B2C3D4-E5F6-7890-ABCD-EF1234567890",
             "session_id": "F9E8D7C6-B5A4-3210-FEDC-BA9876543210",
-            "timestamp": "2026-06-13T11:30:07Z",
+            "app_id": "com.example.app",
+            "timestamp": "2026-06-13T11:30:07.000Z",
             "properties": {
                 "button_id": "login_button",
                 "screen": "account_settings"
             }
         },
         {
+            "event_id": "E902893A-9D22-4C7E-A7B8-D6E313B71D9F",
             "event_name": "app_backgrounded",
             "user_id": "A1B2C3D4-E5F6-7890-ABCD-EF1234567890",
             "session_id": "F9E8D7C6-B5A4-3210-FEDC-BA9876543210",
-            "timestamp": "2026-06-13T11:31:00Z",
+            "app_id": "com.example.app",
+            "timestamp": "2026-06-13T11:31:00.000Z",
             "properties": {}
         }
     ]

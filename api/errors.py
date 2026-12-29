@@ -58,6 +58,12 @@ def report_error(request: Request, status_code: int, code: str, reason: str | No
     level = logging.ERROR if status_code >= 500 else logging.WARNING
     logger.log(level, json.dumps(entry), exc_info=exc)
 
+def report_rejected_events(request: Request, count: int, errors: list[dict]):
+    report_error(request, 201, "events_rejected", f"{count} rejected; {_describe(errors)}")
+
+def _describe(errors: list[dict]) -> str:
+    return "; ".join(f"{'.'.join(map(str, error['loc']))}: {error['type']}" for error in errors[:5])
+
 def _error_response(status_code: int, code: str, detail, headers=None) -> JSONResponse:
     return JSONResponse({"code": code, "detail": detail}, status_code=status_code, headers=headers)
 
@@ -73,8 +79,7 @@ def handle_http_exception(request: Request, exc: StarletteHTTPException) -> JSON
 
 def handle_validation_error(request: Request, exc: RequestValidationError) -> JSONResponse:
     errors = [{key: error[key] for key in ("type", "loc", "msg")} for error in exc.errors()]
-    reason = "; ".join(f"{'.'.join(map(str, error['loc']))}: {error['type']}" for error in errors[:5])
-    report_error(request, 422, "validation_failed", reason)
+    report_error(request, 422, "validation_failed", _describe(errors))
     return _error_response(422, "validation_failed", jsonable_encoder(errors))
 
 def handle_database_error(request: Request, exc: SQLAlchemyError) -> JSONResponse:

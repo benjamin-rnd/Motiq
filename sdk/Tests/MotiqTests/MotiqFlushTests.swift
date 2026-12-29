@@ -158,6 +158,24 @@ struct MotiqFlushTests {
     }
 
     @Test
+    func resendsAnEventWithTheSameID() async {
+        // Arrange
+        let transport = FakeTransport(outcomes: [.retryLater(.networkFailed(cause: "timeout"))])
+        let motiq = Motiq.make(transport: transport, store: temporary.store)
+        motiq.track("first")
+        await motiq.startFlush()?.value
+
+        // Act
+        motiq.track("second")
+        await motiq.startFlush()?.value
+
+        // Assert
+        let ids = transport.batches.map { $0.map(\.id) }
+        #expect(transport.batchNames == [["first"], ["second"], ["first"]])
+        #expect(ids.first == ids.last)
+    }
+
+    @Test
     func dropsARejectedBatch() async {
         // Arrange
         let transport = FakeTransport(outcomes: [.rejected(.batchRejected(status: 422, apiCode: nil))])

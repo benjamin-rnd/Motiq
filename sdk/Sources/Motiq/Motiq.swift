@@ -86,7 +86,6 @@ public final class Motiq: Sendable {
     /// Motiq.configure(.init(
     ///     baseURL: URL(string: "https://analytics.example.com")!,
     ///     apiSecret: "your-api-secret",
-    ///     trackingMode: .crossApp(appId: "com.example.MyApp"),
     ///     batchSize: 20,
     ///     flushInterval: .seconds(60),
     ///     debugMode: false
@@ -216,13 +215,19 @@ public final class Motiq: Sendable {
     ///     your own `Encodable` types, and arrays or dictionaries of these. Any other value,
     ///     including `Double.nan`, is left out with a warning; the event itself is still recorded.
     ///
-    /// - Note: Has no effect until tracking is turned on with ``setEnabled(_:)``.
+    /// - Note: Has no effect until tracking is turned on with ``setEnabled(_:)``. The names
+    ///   `app_launched` and `app_backgrounded` are reserved for the events Motiq records by itself;
+    ///   events with these names are dropped with a warning.
     ///
     /// ## Example
     /// ```swift
     /// Motiq.shared.track("button_tapped", properties: ["screen": "home", "variant": "A"])
     /// ```
     public func track(_ name: String, properties: [String: any Sendable] = [:]) {
+        guard LifecycleEvent(rawValue: name) == nil else {
+            Self.report(.reservedEventName(name))
+            return
+        }
         record(name, properties: properties)
     }
 
@@ -291,16 +296,15 @@ public final class Motiq: Sendable {
         }
 
         let codableProperties = Self.encodableProperties(properties, eventName: name)
-        let timestampString = timestamp.ISO8601Format()
-        let appID = configuration.trackingMode.appID
         let batchSize = configuration.effectiveBatchSize
 
         let event = Event(
+            id: UUID().uuidString,
             name: name,
             userID: userID,
             sessionID: fixedSessionID ?? currentSessionID,
-            appID: appID,
-            timestamp: timestampString,
+            appID: configuration.appID,
+            timestamp: timestamp.formatted(Event.timestampFormat),
             properties: codableProperties
         )
 

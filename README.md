@@ -8,7 +8,7 @@ Motiq is a self-hosted and privacy-friendly analytics SDK for iOS. Its main goal
 - Customize event names and additional information you'd like to collect
 - Offline queuing
 - Automatic tracking of the user's sessions
-- Track more than one app with a single server instance (works only if the apps are from the same developer)
+- Track several apps with a single server instance (works only if the apps are from the same developer)
 - Opt-in tracking: nothing is recorded, stored or sent without the user's consent
 
 
@@ -117,7 +117,7 @@ These parameters are optional:
 
 | Parameter | Default | Description |
 |---|---|---|
-| `trackingMode` | `.singleApp` | Use `.crossApp(appId: "com.example.MyApp")` to track several apps with one server. The dashboard can then filter by each app. |
+| `appID` | Bundle ID | Identifies the app on your server. If several apps use the same server, the dashboard can filter by app. |
 | `batchSize` | `10` | Number of queued events that triggers sending |
 | `flushInterval` | `.seconds(60)` | How long queued events wait at most before they are sent |
 | `debugMode` | `false` | Prints events to the console instead of sending them |
@@ -132,11 +132,9 @@ uv run python seed_dev_db.py
 ```
 
 > [!WARNING]
-> The script deletes **all** events in `api/database.db` before it adds the sample data. Never run it on a server with real data.
+> The script deletes **all** data in `api/database.db` before it adds the sample data. Never run it on a server with real data.
 
 Press Enter to confirm or Ctrl+C to cancel. The script generates about 45 days of events up to the current time for two apps, `com.example.app` and `com.example.other`. Run it again when the data gets too old for the dashboard's time periods.
-
-To start over with an empty database, stop the server, delete `api/database.db` and start the server again.
 
 
 ## Usage
@@ -181,7 +179,7 @@ Once tracking is on, you can track custom events anywhere in your app:
 Motiq.shared.track("button_tapped", properties: ["button": "sign_up"])
 ```
 
-`track` and `flush` are synchronous and can be called from any thread, so no `Task` or `await` is needed. `configure` and `setEnabled` must be called on the main actor, for example from a SwiftUI view. Event names and properties are fully customizable - use any name and key-value pairs that make sense for your app. Events are queued locally and sent to your server in batches, so they are not lost if the user is offline.
+`track` and `flush` are synchronous and can be called from any thread, so no `Task` or `await` is needed. `configure` and `setEnabled` must be called on the main actor, for example from a SwiftUI view. Event names and properties are fully customizable - use any name and key-value pairs that make sense for your app. Only `app_launched` and `app_backgrounded` are reserved: Motiq records them by itself, and `track` drops events with these names. Events are queued locally and sent to your server in batches, so they are not lost if the user is offline.
 
 > [!IMPORTANT]
 > Motiq is meant for usage statistics that help you improve your app, not for collecting personal data. It does not check the content of your events, so you as the developer are responsible for the data you collect. Track only what you need for your statistics and avoid data that identifies a person, such as names or email addresses.

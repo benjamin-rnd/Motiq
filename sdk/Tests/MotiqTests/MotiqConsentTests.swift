@@ -94,7 +94,7 @@ struct MotiqConsentTests {
 
         // Assert
         let event = try #require(motiq.state.withLock { $0.queue }.first)
-        let timestamp = try Date(event.timestamp, strategy: .iso8601)
+        let timestamp = try Date(event.timestamp, strategy: Event.timestampFormat)
         #expect(motiq.queuedNames == ["app_launched"])
         #expect(event.userID == "user-1")
         #expect(event.sessionID == sessionID(of: motiq))

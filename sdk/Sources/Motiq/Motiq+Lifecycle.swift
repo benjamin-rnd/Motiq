@@ -6,6 +6,11 @@
 import Foundation
 import UIKit
 
+enum LifecycleEvent: String {
+    case appLaunched = "app_launched"
+    case appBackgrounded = "app_backgrounded"
+}
+
 extension Motiq {
 
     private static let firstPathTimeout: Duration = .seconds(1)
@@ -61,7 +66,7 @@ extension Motiq {
     @MainActor
     func handleDidEnterBackground() {
         state.withLock { $0.launchState = .inBackground }
-        track("app_backgrounded")
+        record(LifecycleEvent.appBackgrounded.rawValue, properties: [:])
 
         guard let flushTask = startFlush() else { return }
 
@@ -118,7 +123,7 @@ extension Motiq {
             "accessibility_features": context.accessibilityFeatures
         ]
 
-        record("app_launched", properties: properties, timestamp: timestamp, sessionID: sessionID)
+        record(LifecycleEvent.appLaunched.rawValue, properties: properties, timestamp: timestamp, sessionID: sessionID)
     }
 
 }
