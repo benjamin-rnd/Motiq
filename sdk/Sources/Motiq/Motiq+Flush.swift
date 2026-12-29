@@ -14,14 +14,15 @@ extension Motiq {
         return state.withLock { state in
             state.flushTimer?.cancel()
             state.flushTimer = nil
+            if !state.queue.isEmpty {
+                state.isFlushRequested = true
+            }
 
             if let running = state.flushTask {
-                state.isFlushRequested = true
                 return running
             }
             guard !state.queue.isEmpty || state.isPurgePending else { return nil }
 
-            state.isFlushRequested = true
             let task = Task { await self.runFlushLoop() }
             state.flushTask = task
             return task

@@ -251,7 +251,8 @@ struct MotiqConsentTests {
         await task?.value
 
         // Assert
-        #expect(transport.batchNames == [["sending"], ["new"]])
+        #expect(transport.batchNames == [["sending"]])
+        #expect(motiq.queuedNames == ["new"])
         #expect(!temporary.fileExists)
     }
 
