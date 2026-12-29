@@ -136,8 +136,6 @@ uv run python seed_dev_db.py
 
 Press Enter to confirm or Ctrl+C to cancel. The script generates about 45 days of events up to the current time for two apps, `com.example.app` and `com.example.other`. Run it again when the data gets too old for the dashboard's time periods.
 
-To start over with an empty database, stop the server, delete `api/database.db` and start the server again. This is also necessary after an update that changes the database schema, because there are no migrations yet.
-
 
 ## Usage
 
