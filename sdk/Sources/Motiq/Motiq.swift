@@ -223,7 +223,7 @@ public final class Motiq: Sendable {
     /// ```swift
     /// Motiq.shared.track("button_tapped", properties: ["screen": "home", "variant": "A"])
     /// ```
-    public func track(_ name: String, properties: [String: any Sendable] = [:]) {
+    public func track(_ name: String, properties: [String: any Encodable & Sendable] = [:]) {
         guard LifecycleEvent(rawValue: name) == nil else {
             Self.report(.reservedEventName(name))
             return
@@ -278,7 +278,7 @@ public final class Motiq: Sendable {
 
     func record(
         _ name: String,
-        properties: [String: any Sendable],
+        properties: [String: any Encodable & Sendable],
         timestamp: Date = Date(),
         sessionID fixedSessionID: String? = nil
     ) {
@@ -337,7 +337,7 @@ public final class Motiq: Sendable {
     }
 
     private static func encodableProperties(
-        _ properties: [String: any Sendable],
+        _ properties: [String: any Encodable & Sendable],
         eventName: String
     ) -> [String: AnyCodable] {
         let candidates = properties.mapValues { AnyCodable($0) }
