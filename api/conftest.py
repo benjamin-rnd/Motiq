@@ -1,32 +1,37 @@
+from collections.abc import Callable
+from datetime import datetime
 from pathlib import Path
+from uuid import uuid4
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine
+from sqlalchemy import delete
 from sqlalchemy.orm import sessionmaker
 
-from database import Base, get_db, get_readonly_db
+import crud
+from database import Base, create_sqlite_engine, get_db, get_readonly_db
 from main import app, get_now
+from orm_models import User
+from pydantic_schemas import Event
 from tests import seed
 
 MOCK_DB = Path(__file__).parent / "tests" / "mock.db"
 
 @pytest.fixture(scope="session")
 def db():
-    engine = create_engine(f"sqlite:///{MOCK_DB}", connect_args={"check_same_thread": False})
+    engine = create_sqlite_engine(str(MOCK_DB))
+    Base.metadata.drop_all(engine)
     Base.metadata.create_all(engine)
     Session = sessionmaker(bind=engine)
     session = Session()
     yield session
     # teardown
     session.close()
+    engine.dispose()
 
 @pytest.fixture(scope="session")
 def readonly_db(db):
-    engine = create_engine(
-        f"sqlite:///file:{MOCK_DB}?mode=ro&uri=true",
-        connect_args={"check_same_thread": False}
-    )
+    engine = create_sqlite_engine(str(MOCK_DB), readonly=True)
     Session = sessionmaker(bind=engine)
     session = Session()
     yield session
@@ -53,34 +58,34 @@ def seed_database(db):
     seed.seed(db, seed.FIXED_NOW)
 
 @pytest.fixture
-def event_batch_payload():
-    def _make(user_id: str):
+def user_id(db):
+    user_id = f"test-user-{uuid4()}"
+    yield user_id
+    # teardown
+    db.rollback()
+    db.execute(delete(User).where(User.user_id == user_id))
+    db.commit()
+
+@pytest.fixture
+def make_event(user_id) -> Callable[..., dict]:
+    session_id = str(uuid4()).upper()
+
+    def _make(name: str, moment: datetime, **overrides) -> dict:
         return {
-            "events": [
-                {
-                    "event_name": "app_launched",
-                    "user_id": user_id,
-                    "session_id": "F9E8D7C6-B5A4-3210-FEDC-BA9876543210",
-                    "timestamp": "2026-06-20T01:30:00Z",
-                    "properties": {
-                        "device_model": "iPhone 15",
-                        "os_version": "iOS 26.4",
-                        "app_version": "1.2.0",
-                        "color_scheme": "dark",
-                        "accessibility_features": ["voiceover","larger_text"]
-                    }
-                },
-                {
-                    "event_name": "button_tapped",
-                    "user_id": user_id,
-                    "session_id": "F9E8D7C6-B5A4-3210-FEDC-BA9876543210",
-                    "timestamp": "2026-06-20T01:30:08Z",
-                    "properties": {
-                        "button_id": "login_button",
-                        "screen": "account_settings",
-                        "foo": "bar"
-                    }
-                }
-            ]
+            "event_id": str(uuid4()).upper(),
+            "event_name": name,
+            "user_id": user_id,
+            "session_id": session_id,
+            "app_id": seed.MAIN_APP,
+            "timestamp": moment.isoformat(),
+            "properties": {},
+            **overrides
         }
     return _make
+
+@pytest.fixture
+def store(db) -> Callable[..., None]:
+    def _store(*events: dict):
+        context = {"received_at": seed.FIXED_NOW}
+        crud.create_events(db, [Event.model_validate(event, context=context) for event in events], seed.FIXED_NOW)
+    return _store
