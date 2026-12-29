@@ -113,7 +113,7 @@ extension Motiq {
     }
 
     private func recordAppLaunch(context: DeviceContext, timestamp: Date, sessionID: String) {
-        let properties: [String: any Sendable] = [
+        let properties: [String: any Encodable & Sendable] = [
             "device_model": context.deviceModel,
             "os_version": context.osVersion,
             "app_version": context.appVersion,

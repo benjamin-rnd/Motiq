@@ -114,8 +114,8 @@ struct MotiqTests {
 
     // MARK: Property validation
 
-    private struct Product: Sendable {
-        let id: Int
+    private struct Rating: Encodable, Sendable {
+        let score: Double
     }
 
     private struct Plan: Codable, Equatable, Sendable {
@@ -123,8 +123,13 @@ struct MotiqTests {
         let seats: Int
     }
 
-    @Test(arguments: [Product(id: 1), Double.nan, Double.infinity, [1.0, Double.nan]] as [any Sendable])
-    func trackDropsOnlyPropertiesThatAreNotEncodable(value: any Sendable) {
+    @Test(arguments: [
+        Double.nan,
+        Double.infinity,
+        [1.0, Double.nan],
+        Rating(score: .nan)
+    ] as [any Encodable & Sendable])
+    func trackDropsOnlyPropertiesThatFailToEncode(value: any Encodable & Sendable) {
         // Arrange
         let motiq = Motiq.make(transport: transport, store: temporary.store)
 
@@ -140,7 +145,7 @@ struct MotiqTests {
     func trackKeepsEncodableProperties() {
         // Arrange
         let motiq = Motiq.make(transport: transport, store: temporary.store)
-        let properties: [String: any Sendable] = [
+        let properties: [String: any Encodable & Sendable] = [
             "string": "text",
             "int": 42,
             "double": 1.5,
@@ -178,7 +183,7 @@ struct MotiqTests {
         // Arrange
         let motiq = Motiq.make(transport: transport, store: temporary.store)
         motiq.track("valid")
-        motiq.track("purchase", properties: ["product": Product(id: 1)])
+        motiq.track("purchase", properties: ["price": Double.nan])
         let batch = EventBatch(events: queuedEvents(of: motiq))
 
         // Act

@@ -211,9 +211,10 @@ public final class Motiq: Sendable {
     ///   - name: The name of the event (e.g. `"button_tapped"`, `"purchase_completed"`).
     ///     Past-tense names are recommended for consistency.
     ///   - properties: Additional metadata to attach to the event. Defaults to `[:]`.
-    ///     Values must be encodable as JSON: strings, numbers, booleans, `Date`, `URL`, `UUID`,
-    ///     your own `Encodable` types, and arrays or dictionaries of these. Any other value,
-    ///     including `Double.nan`, is left out with a warning; the event itself is still recorded.
+    ///     Values can be strings, numbers, booleans, `Date`, `URL`, `UUID`, your own `Encodable`
+    ///     types, and arrays or dictionaries with a single value type. For nested data with mixed
+    ///     types, define an `Encodable` struct. A value that fails to encode as JSON, such as
+    ///     `Double.nan`, is left out with a warning; the event itself is still recorded.
     ///
     /// - Note: Has no effect until tracking is turned on with ``setEnabled(_:)``. The names
     ///   `app_launched` and `app_backgrounded` are reserved for the events Motiq records by itself;
@@ -223,7 +224,7 @@ public final class Motiq: Sendable {
     /// ```swift
     /// Motiq.shared.track("button_tapped", properties: ["screen": "home", "variant": "A"])
     /// ```
-    public func track(_ name: String, properties: [String: any Sendable] = [:]) {
+    public func track(_ name: String, properties: [String: any Encodable & Sendable] = [:]) {
         guard LifecycleEvent(rawValue: name) == nil else {
             Self.report(.reservedEventName(name))
             return
@@ -278,7 +279,7 @@ public final class Motiq: Sendable {
 
     func record(
         _ name: String,
-        properties: [String: any Sendable],
+        properties: [String: any Encodable & Sendable],
         timestamp: Date = Date(),
         sessionID fixedSessionID: String? = nil
     ) {
@@ -337,7 +338,7 @@ public final class Motiq: Sendable {
     }
 
     private static func encodableProperties(
-        _ properties: [String: any Sendable],
+        _ properties: [String: any Encodable & Sendable],
         eventName: String
     ) -> [String: AnyCodable] {
         let candidates = properties.mapValues { AnyCodable($0) }
