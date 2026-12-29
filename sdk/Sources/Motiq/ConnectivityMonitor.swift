@@ -61,14 +61,26 @@ final class ConnectivityMonitor: Sendable {
     private static func describe(_ path: NWPath) -> String {
         guard path.status == .satisfied else { return "Unknown" }
 
-        if path.usesInterfaceType(.wifi) {
-            return "wifi"
-        } else if path.usesInterfaceType(.cellular) {
-            return "cellular"
-        } else if path.usesInterfaceType(.wiredEthernet) {
-            return "ethernet"
-        } else {
-            return "Unknown"
+        return describe(
+            usesInterfaceType: path.usesInterfaceType,
+            availableTypes: path.availableInterfaces.map(\.type)
+        )
+    }
+
+    static func describe(
+        usesInterfaceType: (NWInterface.InterfaceType) -> Bool,
+        availableTypes: [NWInterface.InterfaceType]
+    ) -> String {
+        let knownTypes: [NWInterface.InterfaceType] = [.wifi, .cellular, .wiredEthernet]
+        // With a VPN, the path only uses the tunnel (`.other`), but still lists the physical interfaces.
+        let type = knownTypes.first(where: usesInterfaceType)
+            ?? availableTypes.first(where: knownTypes.contains)
+
+        return switch type {
+        case .wifi: "wifi"
+        case .cellular: "cellular"
+        case .wiredEthernet: "ethernet"
+        default: "Unknown"
         }
     }
 
