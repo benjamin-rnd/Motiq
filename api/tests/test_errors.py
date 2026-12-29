@@ -8,12 +8,11 @@ from fastapi.testclient import TestClient
 from sqlalchemy.exc import OperationalError
 
 import auth
-from auth import generate_hmac_signature
 from database import get_db, get_readonly_db
 from main import app
-from tests.helpers import key
+from tests.helpers import BATCH_URL, key, post_events, signed_headers
+from tests.seed import FIXED_NOW
 
-BATCH_URL = "/v1/events/batch"
 APPS_URL = "/v1/analytics/apps"
 
 class FailingSession:
@@ -21,9 +20,6 @@ class FailingSession:
         self.error = error
 
     def execute(self, *args, **kwargs):
-        raise self.error
-
-    def add_all(self, *args, **kwargs):
         raise self.error
 
 @pytest.fixture
@@ -37,10 +33,6 @@ def override(client: TestClient):
     # teardown
     app.dependency_overrides.clear()
     app.dependency_overrides.update(original)
-
-def signed_headers(body: bytes, timestamp: str | None = None) -> dict[str, str]:
-    timestamp = timestamp or str(int(time.time()))
-    return {"X-Timestamp": timestamp, "X-Signature": generate_hmac_signature(timestamp, body)}
 
 def database_error() -> OperationalError:
     return OperationalError("SELECT secret_statement", {}, Exception("database is locked"))
@@ -118,13 +110,12 @@ def test_signed_invalid_body(client: TestClient, body, location):
     assert response.json()["code"] == "validation_failed"
     assert response.json()["detail"][0]["loc"] == location
 
-def test_database_error_on_ingestion_is_retryable(client: TestClient, override, event_batch_payload):
+def test_database_error_on_ingestion_is_retryable(client: TestClient, override, make_event):
     # Arrange
     override(get_db, FailingSession(database_error()))
-    body = json.dumps(event_batch_payload("database_error")).encode()
 
     # Act
-    response = client.post(BATCH_URL, content=body, headers=signed_headers(body))
+    response = post_events(client, make_event("tapped", FIXED_NOW))
 
     # Assert
     assert response.status_code == 500

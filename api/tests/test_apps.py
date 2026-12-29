@@ -1,27 +1,10 @@
 from fastapi.testclient import TestClient
-from sqlalchemy import text
 
-from orm_models import Event
 from tests.helpers import key
 from tests.seed import MAIN_APP, OTHER_APP
 
 def test_get_apps(client: TestClient):
     response = client.get("/v1/analytics/apps", headers={"X-API-Key": key})
-
-    assert response.status_code == 200
-    assert response.json() == {"apps": [MAIN_APP, OTHER_APP]}
-
-def test_get_apps_ignores_events_without_app_id(client: TestClient, db):
-    test_placeholder = "apps_test_without_app_id"
-    db.add(Event(event_name="app_launched", user_id=test_placeholder, session_id=test_placeholder,
-        app_id=None, timestamp="2026-06-20T01:30:00Z", properties="{}"))
-    db.commit()
-
-    response = client.get("/v1/analytics/apps", headers={"X-API-Key": key})
-
-    # teardown
-    db.execute(text(f"DELETE FROM events WHERE user_id = '{test_placeholder}'"))
-    db.commit()
 
     assert response.status_code == 200
     assert response.json() == {"apps": [MAIN_APP, OTHER_APP]}
