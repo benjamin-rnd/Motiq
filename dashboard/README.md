@@ -8,6 +8,7 @@ To connect it to your API, see [the setup instructions](../README.md#2-dashboard
 
 ```
 index.html              Overview page: its layout, made of components
+events.html             Event Explorer page: the custom events and their properties
 config.js.example       Optional default connection (copy to config.js)
 package.json            Pins the Chart.js version for Dependabot (nothing to install)
 vendor/                 Third-party libraries, copied unchanged from their npm packages
@@ -48,7 +49,12 @@ Dependabot bumps the version in `package.json`. The `dashboard-vendor.yml` workf
 | `<mq-stat>` | `period` (key of `PERIODS`) | formatted text |
 | `<mq-donut-chart>` | `period`, `legend="scroll"`, `empty` | series |
 | `<mq-bar-chart>` | `empty` | series |
+| `<mq-column-chart>` | `compact` (no axes) | `{ labels, counts, titles }` |
 | `<mq-app-switcher>` | none | none (reads `Apps`) |
+| `<mq-period-picker>` | none | a period (see `Period`) |
+| `<mq-event-list>` | none | `{ events, selected }` |
+| `<mq-property>` | none | an entry of `properties` from the event details |
+| `<mq-recent-events>` | none | `{ events, hasMore }` |
 
 A **menu** (`css/components/menu.css`) is a small pull-down list opened as a popover, like the app switcher's. It has no component of its own: see the markup at the top of the stylesheet.
 
@@ -70,15 +76,17 @@ A **series** is `{ labels, values, absolutes }`, three parallel arrays of labels
 Dom.setData('stat-crashes', Format.number(data.crashes_today));
 ```
 
-**Add a page** (e.g. `events.html`):
+**Add a page** (e.g. `users.html`):
 
-1. Copy `index.html`, set `<mq-sidebar active="events">`, and replace the contents of `<main>`.
-2. Replace the last script with `js/pages/events.js`, which calls `Page.start({ async load() { … } })`. `Page` handles the first load, auto-refresh and reloads after settings changes.
+1. Copy `index.html`, set `<mq-sidebar active="users">`, and replace the contents of `<main>`.
+2. Replace the last script with `js/pages/users.js`, which calls `Page.start({ async load() { … } })`. `Page` handles the first load, auto-refresh and reloads after settings changes.
 3. Add or enable the entry in `NAV_ITEMS` (an entry without `href` is shown disabled).
-4. Put any page-only styles in `css/pages/events.css` and import them in `css/main.css`.
+4. Put any page-only styles in `css/pages/users.css` and import them in `css/main.css`.
 
 **Add a component:** subclass `Component` in `js/components/`, implement `render()` (and `setData()` if it shows data), call `YourComponent.define('mq-your-name')`, add its styles to `css/components/` and `css/main.css`, and add its script to the pages.
 
 **Apps:** `Apps` (`js/core/apps.js`) holds the apps the API knows and the one chosen in the app switcher (`null` means all apps). `Api.get` adds the choice as `?app_id=…` to every request, so pages need nothing for it; pass `{ forSelectedApp: false }` for a request that must cover all apps. `Page` refreshes the list before every load and reloads when the choice changes.
+
+**Event Explorer:** `js/pages/events.js` holds what is selected (period, versions, event) and loads the data; its components only show data and report choices through `Events`. A **period** is `{ preset }` or `{ first, last }`, whole days in the browser's time zone, and `Period` (`js/core/period.js`) turns it into query parameters. How a property is shown comes from the API (`display`), so a new way to show one needs a change there and in `<mq-property>`.
 
 **React to changes elsewhere:** modules talk through `Events` (see `EVENTS` in `constants.js`), e.g. `Events.on(EVENTS.themeChanged, …)`.

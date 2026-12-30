@@ -44,6 +44,7 @@ Dashboard code: `dashboard/README.md` describes the structure and how to add car
 - **Chart.js:** `vendor/chart.js/` holds unmodified files from the npm package. `package.json` only pins the version for Dependabot, and `.github/workflows/dashboard-vendor.yml` syncs the files in pull requests that change it. Never edit them by hand, and load nothing from a CDN.
 - **Components:** pages are built from light-DOM custom elements (`mq-*`) that take data through `setData()`.
 - **Selected app:** `Apps` (`js/core/apps.js`) keeps the app chosen in the topbar's switcher, and `Api.get` appends it as `app_id` automatically.
+- **Event Explorer:** `events.html` shows the custom events. Its period limits (`EARLIEST_DAY`, `MAX_PERIOD_DAYS` in `constants.js`) mirror `api/event_queries.py`. Event names, property names and values come from apps, so insert them only as text (`Dom.el`), never as HTML.
 - **Where values live:** visual values go in `css/base/tokens.css`. Repeated or configurable values go in `js/core/constants.js`.
 
 ## Architecture

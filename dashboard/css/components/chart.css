@@ -116,3 +116,19 @@ mq-bar-chart.is-empty {
 mq-bar-chart .chart-empty {
   height: 100%;
 }
+
+/* MARK: Column chart (<mq-column-chart>)
+  A vertical bar chart that fills the card's width at a fixed height.
+  Compact charts have no axes and fit inside a card with other content. */
+mq-column-chart {
+  display: block;
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  height: var(--column-chart-height);
+}
+
+mq-column-chart[compact] {
+  flex: none;
+  height: var(--column-chart-height-compact);
+}

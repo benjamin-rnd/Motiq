@@ -1,0 +1,116 @@
+/* MARK: Property (<mq-property>) */
+mq-property,
+.property-content {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  gap: var(--space-2-5);
+  min-width: 0;
+}
+
+.property-header {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+
+.property-name {
+  min-width: 0;
+  font-size: var(--text-base);
+  font-weight: var(--weight-semibold);
+  overflow-wrap: anywhere;
+}
+
+.property-kind {
+  flex-shrink: 0;
+  padding: 1px var(--space-1-5);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  font-size: var(--text-xs);
+  color: var(--text-secondary);
+}
+
+.property-coverage {
+  flex-shrink: 0;
+  margin-left: auto;
+  font-size: var(--text-xs);
+  color: var(--text-secondary);
+}
+
+.property-hint {
+  font-size: var(--text-sm);
+  line-height: 1.5;
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+}
+
+/* MARK: Values */
+.property-values {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1-5);
+  max-height: 300px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.property-value {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) 40px;
+  flex-shrink: 0;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-sm);
+}
+
+.property-value-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.property-value-bar {
+  display: block;
+  min-width: 2px;
+  height: 10px;
+  border-radius: 0 2px 2px 0;
+  background: var(--chart-1);
+}
+
+.property-value-share {
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+/* MARK: Numbers */
+/* The label is below its number, but comes first in the markup */
+.property-figures {
+  display: flex;
+  gap: var(--space-5);
+}
+
+.property-figures > div {
+  display: flex;
+  flex-direction: column-reverse;
+}
+
+.property-figures dt {
+  font-size: var(--text-xs);
+  color: var(--text-secondary);
+}
+
+.property-figures dd {
+  font-size: var(--text-lg);
+  font-weight: var(--weight-semibold);
+}
+
+.property-axis {
+  display: flex;
+  justify-content: space-between;
+  margin-top: calc(-1 * var(--space-1-5));
+  padding-top: var(--space-1);
+  border-top: 1px solid var(--border);
+  font-size: var(--text-xs);
+  color: var(--text-secondary);
+}

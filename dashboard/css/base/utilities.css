@@ -40,6 +40,7 @@
 /* MARK: Focus */
 .input:focus-visible,
 .btn:focus-visible,
+.text-btn:focus-visible,
 .segmented input:focus-visible + span {
   outline: 2px solid var(--accent);
   outline-offset: 1px;
