@@ -7,16 +7,19 @@
 // setLoadFailed(): the last "Load more" failed
 class RecentEventsComponent extends Component {
   #list;
+  #empty;
   #moreButton;
   #footer;
   #openIds = new Set(); // stay open when the list is refreshed
 
   render() {
     this.#list = Dom.el('ul');
+    this.#empty = Dom.el('p', { className: 'text-secondary', text: 'No event matches these filters' });
+    this.#empty.hidden = true;
     this.#moreButton = Dom.el('button', { className: 'btn', attrs: { type: 'button' } });
     this.#footer = Dom.el('div', { className: 'recent-events-footer' }, [this.#moreButton]);
     this.#footer.hidden = true;
-    this.append(this.#list, this.#footer);
+    this.append(this.#list, this.#empty, this.#footer);
 
     this.#moreButton.addEventListener('click', () => {
       this.#moreButton.disabled = true;
@@ -29,6 +32,7 @@ class RecentEventsComponent extends Component {
     this.#list.replaceChildren(...events.map((event) => this.#item(event)));
     if (focusedId) this.#list.querySelector(`[data-id="${CSS.escape(focusedId)}"] button`)?.focus({ preventScroll: true });
     this.#setMoreButton('Load more');
+    this.#empty.hidden = events.length > 0;
     this.#footer.hidden = !hasMore;
   }
 

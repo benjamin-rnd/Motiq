@@ -23,6 +23,7 @@
   <script defer src="js/core/charts.js"></script>
   <script defer src="js/core/page.js"></script>
   <script defer src="js/core/period.js"></script>
+  <script defer src="js/core/property-filter.js"></script>
 
   <script defer src="js/components/component.js"></script>
   <script defer src="js/components/card.js"></script>
@@ -31,6 +32,8 @@
   <script defer src="js/components/period-picker.js"></script>
   <script defer src="js/components/event-list.js"></script>
   <script defer src="js/components/property.js"></script>
+  <script defer src="js/components/filter-bar.js"></script>
+  <script defer src="js/components/context-list.js"></script>
   <script defer src="js/components/recent-events.js"></script>
 
   <script defer src="js/shell/sidebar.js"></script>
@@ -88,6 +91,8 @@
             <p class="events-last-seen" id="event-last-seen">&nbsp;</p>
           </div>
 
+          <mq-filter-bar id="filters"></mq-filter-bar>
+
           <div class="grid grid--3">
             <mq-card label="Events"><mq-stat id="stat-events"></mq-stat></mq-card>
             <mq-card label="Users"><mq-stat id="stat-users"></mq-stat></mq-card>
@@ -95,7 +100,7 @@
           </div>
 
           <mq-card label="Events per Day" id="card-timeline">
-            <mq-column-chart id="chart-timeline"></mq-column-chart>
+            <mq-column-chart id="chart-timeline" action="zoom in"></mq-column-chart>
           </mq-card>
 
           <h2 class="section-title overline" id="properties-title">Properties</h2>
@@ -104,6 +109,16 @@
             <p class="text-secondary">This event is sent without properties.</p>
           </mq-card>
           <button class="btn events-show-all" type="button" id="show-all-properties" hidden></button>
+
+          <div class="events-context" id="context">
+            <h2 class="section-title overline">Devices &amp; Versions</h2>
+            <p class="events-context-note" id="context-note" hidden></p>
+            <div class="grid">
+              <mq-card label="Devices"><mq-context-list id="context-devices"></mq-context-list></mq-card>
+              <mq-card label="OS Versions"><mq-context-list id="context-os-versions"></mq-context-list></mq-card>
+              <mq-card label="App Versions" id="card-app-versions" hidden><mq-context-list id="context-app-versions"></mq-context-list></mq-card>
+            </div>
+          </div>
 
           <h2 class="section-title overline">Recent Events</h2>
           <mq-card>

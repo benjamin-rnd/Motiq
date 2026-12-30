@@ -6,6 +6,7 @@ const EventsPage = (() => {
     appVersion: '',
     osVersion: '',
     selected: null, // name of the event
+    filters: new Map(), // of the properties of the selected event, by name
     recent: [],     // the recent events loaded so far
     showAllProperties: false,
   };
@@ -24,7 +25,12 @@ const EventsPage = (() => {
   }
 
   function eventParams() {
-    return { ...scopeParams(), event_name: state.selected };
+    const { filters } = state;
+    return {
+      ...scopeParams(),
+      event_name: state.selected,
+      properties: filters.size > 0 ? JSON.stringify(Object.fromEntries(filters)) : null,
+    };
   }
 
   async function load() {
@@ -84,6 +90,7 @@ const EventsPage = (() => {
     state.selected = name;
     state.recent = [];
     state.showAllProperties = false;
+    state.filters.clear();
     for (const { card } of propertyCards.values()) card.remove();
     propertyCards = new Map();
   }
@@ -97,8 +104,15 @@ const EventsPage = (() => {
     Dom.setData('stat-users', Format.number(details.users));
     Dom.setData('stat-per-session', details.sessions > 0 ? Format.decimal(details.matching / details.sessions) : null);
 
+    showFilters();
     showTimeline(details.timeline);
     showProperties();
+    showContext();
+  }
+
+  // isLoading: the details on display do not match the filters yet
+  function showFilters({ isLoading = false } = {}) {
+    Dom.setData('filters', { filters: state.filters, matching: isLoading ? null : details.matching, total: details.total });
   }
 
   function showTimeline({ unit, buckets }) {
@@ -113,11 +127,14 @@ const EventsPage = (() => {
 
     const { last } = Period.range(state.period);
     const days = buckets.map(({ start }) => Period.fromIso(start));
-    const titles = days.map((first, index) => {
-      if (unit === 'day') return Format.day(first);
-      return Period.label({ first, last: days[index + 1] ? Period.addDays(days[index + 1], -1) : last });
+    const lastDays = days.map((_, index) => (days[index + 1] ? Period.addDays(days[index + 1], -1) : last));
+    Dom.setData('chart-timeline', {
+      labels: days.map(Format.day),
+      counts,
+      titles: days.map((first, index) => Period.label({ first, last: lastDays[index] })),
+      // Zooms in; a single day is shown by hour
+      onSelect: (from, to) => setPeriod({ first: days[from], last: lastDays[to] }),
     });
-    Dom.setData('chart-timeline', { labels: days.map(Format.day), counts, titles });
   }
 
   function showProperties() {
@@ -141,12 +158,30 @@ const EventsPage = (() => {
       }
       const { card, component } = propertyCards.get(property.name);
       if (grid.children[index] !== card) grid.insertBefore(card, grid.children[index] ?? null);
-      component.setData(property);
+      component.setData({ property, filter: state.filters.get(property.name) ?? null });
     });
 
     const button = Dom.byId('show-all-properties');
     button.hidden = shown.length === properties.length;
     button.textContent = `Show all ${properties.length} properties`;
+  }
+
+  function showContext() {
+    const { context, matching, total } = details;
+    const isFiltered = state.filters.size > 0;
+    Dom.byId('context').hidden = matching === 0;
+    Dom.byId('context-note').hidden = !isFiltered;
+    Dom.byId('context-note').textContent = `Share among the ${Format.count(matching, 'matching event')} vs. all ${Format.number(total)}`;
+
+    // The API has no app versions for all apps together
+    Dom.byId('card-app-versions').hidden = !context.app_version;
+    for (const [id, entries] of [
+      ['context-devices', context.device_model],
+      ['context-os-versions', context.os_version],
+      ['context-app-versions', context.app_version ?? []],
+    ]) {
+      Dom.setData(id, { entries, matching, total, isFiltered });
+    }
   }
 
   function showNoEvents() {
@@ -175,6 +210,20 @@ const EventsPage = (() => {
     select.classList.toggle('is-active', chosen !== '');
   }
 
+  // MARK: Changes
+  function setPeriod(period) {
+    state.period = period;
+    Dom.setData('period', period);
+    reload();
+  }
+
+  // Shows the new filters right away; the numbers follow once they are loaded
+  function applyFilters() {
+    showFilters({ isLoading: true });
+    showProperties();
+    reload();
+  }
+
   // MARK: Start
   for (const [id, key] of [['filter-app-version', 'appVersion'], ['filter-os-version', 'osVersion']]) {
     Dom.byId(id).addEventListener('change', (event) => {
@@ -186,9 +235,15 @@ const EventsPage = (() => {
     state.showAllProperties = true;
     showProperties();
   });
-  Events.on(EVENTS.periodSelected, ({ period }) => {
-    state.period = period;
-    reload();
+  Events.on(EVENTS.periodSelected, ({ period }) => setPeriod(period));
+  Events.on(EVENTS.filterChanged, ({ name, filter }) => {
+    if (filter === null) state.filters.delete(name);
+    else state.filters.set(name, filter);
+    applyFilters();
+  });
+  Events.on(EVENTS.filtersCleared, () => {
+    state.filters.clear();
+    applyFilters();
   });
   Events.on(EVENTS.eventSelected, ({ name }) => {
     select(name);
@@ -200,6 +255,7 @@ const EventsPage = (() => {
     selectionId++;
     state.appVersion = '';
     state.recent = [];
+    state.filters.clear();
   });
 
   Dom.setData('period', state.period);

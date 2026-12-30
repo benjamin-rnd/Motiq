@@ -8,7 +8,11 @@
 //   unique:       only the number of values and some examples, e.g. for ids
 //   nested:       a hint to look at single events
 //
-// setData(property): an entry of `properties` in the API's event details
+// A click on a value or on columns of the chart filters the events by it and
+// emits EVENTS.filterChanged with { name, filter }. A second click removes it.
+//
+// setData({ property, filter }): an entry of `properties` in the API's event
+// details, and the filter for it or null (see js/core/property-filter.js)
 class PropertyComponent extends Component {
   #name;
   #kind;
@@ -16,6 +20,7 @@ class PropertyComponent extends Component {
   #content;
   #chart = null;
   #property = null;
+  #filter = null;
   #isExpanded = false;
 
   render() {
@@ -29,24 +34,33 @@ class PropertyComponent extends Component {
     );
   }
 
-  setData(property) {
+  setData({ property, filter }) {
     this.#property = property;
+    this.#filter = filter;
     this.#name.textContent = property.name;
     this.#kind.textContent = PROPERTY_KIND_LABELS[property.kind];
-    this.#coverage.textContent = `in ${Format.share(property.event_count, property.base_count)} of events`;
+    this.#coverage.textContent = property.base_count > 0
+      ? `in ${Format.share(property.event_count, property.base_count)} of events`
+      : '';
 
     if (property.display === 'distribution') {
       this.#renderDistribution(property.numbers);
       return;
     }
     this.#chart = null;
-    if (property.display === 'nested') {
+    if (property.display !== 'nested' && property.values.length === 0) {
+      this.#content.replaceChildren(PropertyComponent.#hint('Not part of the matching events'));
+    } else if (property.display === 'nested') {
       this.#content.replaceChildren(PropertyComponent.#hint('Nested data is not summarized. Open one of the recent events to see it.'));
     } else if (property.display === 'unique') {
       this.#renderUnique(property);
     } else {
       this.#renderValues();
     }
+  }
+
+  #emitFilter(filter) {
+    Events.emit(EVENTS.filterChanged, { name: this.#property.name, filter });
   }
 
   static #hint(text) {
@@ -60,51 +74,61 @@ class PropertyComponent extends Component {
     ])));
   }
 
-  // A value as sent. Texts in mixed properties are quoted, to tell "1" from 1.
-  static #valueText(value, isMixed) {
-    if (value === null) return 'Empty';
-    if (value === '') return '(empty text)';
-    if (typeof value === 'boolean') return value ? 'Yes' : 'No';
-    return isMixed && typeof value === 'string' ? `"${value}"` : String(value);
-  }
-
-  static #binLabel({ min, max }) {
-    return max === null ? `${Format.measure(min)} or more` : `${Format.measure(min)} to ${Format.measure(max)}`;
-  }
-
   // MARK: Values
   #renderValues() {
-    const { kind, kinds, values, event_count: eventCount } = this.#property;
-    const isMixed = kind === 'mixed';
-    const shown = this.#isExpanded ? values : values.slice(0, PROPERTY_VALUES_SHOWN);
+    const { kind, kinds, values } = this.#property;
+    const focusedKey = this.#content.contains(document.activeElement) ? document.activeElement.dataset.key : undefined;
+    // Filtered values stay in view even if they are rare
+    const shown = this.#isExpanded
+      ? values
+      : values.filter(({ value }, index) => index < PROPERTY_VALUES_SHOWN || PropertyFilter.hasValue(this.#filter, value));
 
-    const list = Dom.el('ul', { className: 'property-values' }, shown.map(({ value, count }) => {
-      const text = PropertyComponent.#valueText(value, isMixed);
-      const bar = Dom.el('span', { className: 'property-value-bar' });
-      bar.style.width = `${count / eventCount * 100}%`;
-      return Dom.el('li', { className: 'property-value', attrs: { title: `${text}: ${Format.count(count, 'event')}` } }, [
-        Dom.el('span', { className: 'property-value-name', text }),
-        Dom.el('span', {}, [bar]),
-        Dom.el('span', { className: 'property-value-share', text: Format.share(count, eventCount) }),
-      ]);
-    }));
+    const list = Dom.el('ul', { className: 'property-values' }, shown.map((entry) => this.#valueItem(entry)));
+    list.classList.toggle('is-filtered', Boolean(this.#filter?.values));
 
     const children = [list];
-    if (isMixed) {
+    if (kind === 'mixed') {
       const sentAs = kinds.filter((name) => name !== 'null').map((name) => PROPERTY_KIND_LABELS[name].toLowerCase());
       children.unshift(PropertyComponent.#hint(`Sent as ${sentAs.join(' and ')}. Check the track calls in your app.`));
     }
-    if (values.length > PROPERTY_VALUES_SHOWN) children.push(this.#moreButton());
+    if (values.length > PROPERTY_VALUES_SHOWN && (this.#isExpanded || shown.length < values.length)) {
+      children.push(this.#moreButton(values.length - shown.length));
+    }
     this.#content.replaceChildren(...children);
+
+    if (focusedKey !== undefined) {
+      [...list.querySelectorAll('button')].find((button) => button.dataset.key === focusedKey)?.focus({ preventScroll: true });
+    }
+  }
+
+  #valueItem({ value, count }) {
+    const { kind, event_count: eventCount } = this.#property;
+    const text = Format.propertyValue(value, { quoted: kind === 'mixed' });
+    const bar = Dom.el('span', { className: 'property-value-bar' });
+    bar.style.width = eventCount > 0 ? `${count / eventCount * 100}%` : '0';
+
+    const button = Dom.el('button', {
+      className: 'property-value',
+      attrs: {
+        type: 'button',
+        title: `${text}: ${Format.count(count, 'event')}`,
+        'aria-pressed': String(PropertyFilter.hasValue(this.#filter, value)),
+        'data-key': PropertyFilter.key(value),
+      },
+    }, [
+      Dom.el('span', { className: 'property-value-name', text }),
+      Dom.el('span', {}, [bar]),
+      Dom.el('span', { className: 'property-value-share', text: Format.share(count, eventCount) }),
+    ]);
+    button.addEventListener('click', () => this.#emitFilter(PropertyFilter.toggleValue(this.#filter, value)));
+    return Dom.el('li', {}, [button]);
   }
 
   // The API sends only the most common values if there are very many
-  #moreButton() {
+  #moreButton(hiddenCount) {
     const { values, distinct_count: distinctCount } = this.#property;
     const isComplete = values.length >= distinctCount;
-    const more = isComplete
-      ? `Show ${values.length - PROPERTY_VALUES_SHOWN} more`
-      : `Show top ${values.length} of ${Format.number(distinctCount)}`;
+    const more = isComplete ? `Show ${hiddenCount} more` : `Show top ${values.length} of ${Format.number(distinctCount)}`;
     const button = Dom.el('button', {
       className: 'text-btn',
       text: this.#isExpanded ? 'Show fewer' : more,
@@ -113,7 +137,7 @@ class PropertyComponent extends Component {
     button.addEventListener('click', () => {
       this.#isExpanded = !this.#isExpanded;
       this.#renderValues();
-      this.#content.querySelector('.text-btn').focus();
+      this.#content.querySelector('.text-btn')?.focus();
     });
     return button;
   }
@@ -121,7 +145,7 @@ class PropertyComponent extends Component {
   #renderUnique({ values, distinct_count: distinctCount }) {
     this.#content.replaceChildren(
       PropertyComponent.#figures([['Different values', Format.number(distinctCount)]]),
-      PropertyComponent.#hint(`Most values are unique, e.g. ${values.map(({ value }) => PropertyComponent.#valueText(value)).join(', ')}`),
+      PropertyComponent.#hint(`Most values are unique, e.g. ${values.map(({ value }) => Format.propertyValue(value)).join(', ')}`),
     );
   }
 
@@ -130,7 +154,7 @@ class PropertyComponent extends Component {
     const last = bins.at(-1);
     // Kept while the property is shown, so a refresh does not animate it again
     const isNew = this.#chart === null;
-    this.#chart ??= Dom.el('mq-column-chart', { attrs: { compact: '' } });
+    this.#chart ??= Dom.el('mq-column-chart', { attrs: { compact: '', action: 'filter' } });
 
     const figures = PropertyComponent.#figures([
       ['Minimum', Format.measure(min)], ['Average', Format.measure(average)], ['Maximum', Format.measure(max)],
@@ -145,7 +169,17 @@ class PropertyComponent extends Component {
       this.#content.firstElementChild.replaceWith(figures);
       this.#content.lastElementChild.replaceWith(axis);
     }
-    this.#chart.setData({ labels: bins.map(PropertyComponent.#binLabel), counts: bins.map(({ count }) => count) });
+
+    const selected = PropertyFilter.coveredBins(this.#filter, bins);
+    this.#chart.setData({
+      labels: bins.map(Format.range),
+      counts: bins.map(({ count }) => count),
+      selected,
+      onSelect: (from, to) => {
+        const isSame = selected !== null && selected[0] === from && selected[1] === to;
+        this.#emitFilter(isSame ? null : PropertyFilter.fromBins(bins, from, to));
+      },
+    });
   }
 }
 

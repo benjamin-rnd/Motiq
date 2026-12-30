@@ -86,6 +86,7 @@ const RECENT_EVENTS_MAX_LIMIT = 100;
 // How much of a property is shown before "Show more"
 const PROPERTIES_SHOWN = 6;
 const PROPERTY_VALUES_SHOWN = 5;
+const CONTEXT_VALUES_SHOWN = 5;
 
 // Names for the kinds of property values the API tells apart
 const PROPERTY_KIND_LABELS = {
@@ -141,6 +142,8 @@ const EVENTS = {
   eventSelected:   'motiq:event-selected',   // { name }
   periodSelected:  'motiq:period-selected',  // { period } (see js/core/period.js)
   moreRequested:   'motiq:more-requested',   // none (more recent events)
+  filterChanged:   'motiq:filter-changed',   // { name, filter } (see js/core/property-filter.js; null: removed)
+  filtersCleared:  'motiq:filters-cleared',  // none
 };
 
 // MARK: Display

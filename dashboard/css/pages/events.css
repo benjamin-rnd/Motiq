@@ -74,6 +74,22 @@
   display: none;
 }
 
+/* As many columns as fit, because the app versions are not always there */
+.events-context {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap);
+}
+
+.events-context .grid {
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+}
+
+.events-context-note {
+  font-size: var(--text-sm);
+  color: var(--text-secondary);
+}
+
 .events-show-all {
   align-self: flex-start;
 }

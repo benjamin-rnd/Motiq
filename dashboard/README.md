@@ -49,11 +49,13 @@ Dependabot bumps the version in `package.json`. The `dashboard-vendor.yml` workf
 | `<mq-stat>` | `period` (key of `PERIODS`) | formatted text |
 | `<mq-donut-chart>` | `period`, `legend="scroll"`, `empty` | series |
 | `<mq-bar-chart>` | `empty` | series |
-| `<mq-column-chart>` | `compact` (no axes) | `{ labels, counts, titles }` |
+| `<mq-column-chart>` | `compact` (no axes), `action` (what selecting columns does) | `{ labels, counts, titles, selected, onSelect }` |
+| `<mq-context-list>` | none | `{ entries, matching, total, isFiltered }` |
 | `<mq-app-switcher>` | none | none (reads `Apps`) |
 | `<mq-period-picker>` | none | a period (see `Period`) |
 | `<mq-event-list>` | none | `{ events, selected }` |
-| `<mq-property>` | none | an entry of `properties` from the event details |
+| `<mq-filter-bar>` | none | `{ filters, matching, total }` |
+| `<mq-property>` | none | `{ property, filter }`, `property` being an entry of `properties` from the event details |
 | `<mq-recent-events>` | none | `{ events, hasMore }` |
 
 A **menu** (`css/components/menu.css`) is a small pull-down list opened as a popover, like the app switcher's. It has no component of its own: see the markup at the top of the stylesheet.
@@ -87,6 +89,6 @@ Dom.setData('stat-crashes', Format.number(data.crashes_today));
 
 **Apps:** `Apps` (`js/core/apps.js`) holds the apps the API knows and the one chosen in the app switcher (`null` means all apps). `Api.get` adds the choice as `?app_id=…` to every request, so pages need nothing for it; pass `{ forSelectedApp: false }` for a request that must cover all apps. `Page` refreshes the list before every load and reloads when the choice changes.
 
-**Event Explorer:** `js/pages/events.js` holds what is selected (period, versions, event) and loads the data; its components only show data and report choices through `Events`. A **period** is `{ preset }` or `{ first, last }`, whole days in the browser's time zone, and `Period` (`js/core/period.js`) turns it into query parameters. How a property is shown comes from the API (`display`), so a new way to show one needs a change there and in `<mq-property>`.
+**Event Explorer:** `js/pages/events.js` holds what is selected (period, versions, event) and loads the data; its components only show data and report choices through `Events`. A **period** is `{ preset }` or `{ first, last }`, whole days in the browser's time zone, and `Period` (`js/core/period.js`) turns it into query parameters. How a property is shown comes from the API (`display`), so a new way to show one needs a change there and in `<mq-property>`. **Property filters** have the format of the API, `{ values }` or `{ min, max }`, and `PropertyFilter` (`js/core/property-filter.js`) creates and changes them. They belong to the selected event and are cleared when another event or app is selected.
 
 **React to changes elsewhere:** modules talk through `Events` (see `EVENTS` in `constants.js`), e.g. `Events.on(EVENTS.themeChanged, …)`.
