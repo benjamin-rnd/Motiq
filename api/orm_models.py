@@ -45,3 +45,7 @@ class Event(Base):
     timestamp: Mapped[str] = mapped_column(index=True)
     received_at: Mapped[str]
     properties: Mapped[str]
+
+    __table_args__ = (
+        Index("ix_events_event_name_timestamp", "event_name", "timestamp"),
+    )
