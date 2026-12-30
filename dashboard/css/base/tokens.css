@@ -7,6 +7,7 @@
 :root {
   /* Surfaces and lines */
   --bg: #fbfbfb;
+  --bg-card: #ffffff;
   --bg-sidebar: #fbfbfb;
   --border: #e6e6e6;
   --active-bg: #e6e6e6;
@@ -89,6 +90,7 @@
 /* MARK: Dark theme */
 [data-theme="dark"] {
   --bg: #141414;
+  --bg-card: #1a1a1a;
   --bg-sidebar: #1a1a1a;
   --border: #2a2a2a;
   --active-bg: #2a2a2a;
