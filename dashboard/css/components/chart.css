@@ -116,3 +116,31 @@ mq-bar-chart.is-empty {
 mq-bar-chart .chart-empty {
   height: 100%;
 }
+
+/* MARK: Column chart (<mq-column-chart>)
+  A vertical bar chart that fills the card's width at a fixed height.
+  Compact charts have no axes and fit inside a card with other content. */
+mq-column-chart {
+  display: block;
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  height: var(--column-chart-height);
+}
+
+/* Vertical swipes still scroll the page */
+mq-column-chart.is-selectable canvas {
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  touch-action: pan-y;
+}
+
+mq-column-chart.is-selectable canvas:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+mq-column-chart[compact] {
+  flex: none;
+  height: var(--column-chart-height-compact);
+}

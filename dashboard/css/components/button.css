@@ -57,3 +57,21 @@
 .icon-btn:hover {
   background: var(--active-bg);
 }
+
+/* MARK: Text button */
+/* An action inside a text or list, such as "Show more" */
+.text-btn {
+  align-self: flex-start;
+  padding: var(--space-0-5) 0;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+.text-btn:hover {
+  text-decoration: underline;
+}

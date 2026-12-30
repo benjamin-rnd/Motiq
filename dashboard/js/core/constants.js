@@ -44,6 +44,9 @@ const ENDPOINTS = {
   devices:         `${API_PREFIX}/analytics/devices/breakdown`,
   appVersions:     `${API_PREFIX}/analytics/app-versions/breakdown`,
   environment:     `${API_PREFIX}/analytics/environment/breakdown`,
+  events:          `${API_PREFIX}/analytics/events`,
+  eventDetails:    `${API_PREFIX}/analytics/events/details`,
+  recentEvents:    `${API_PREFIX}/analytics/events/recent`,
 };
 
 // For the connection test in the settings dialog
@@ -64,6 +67,35 @@ const APP_TITLE_SEPARATOR = ' - ';
 const PERIODS = {
   '7d':  { days: 7,  short: '7d',  label: 'Last 7 days' },
   '30d': { days: 30, short: '30d', label: 'Last 30 days' },
+};
+
+// MARK: Event Explorer
+const DEFAULT_EVENT_PERIOD = '30d';
+
+// Limits of a custom period, the same as in the API (api/event_queries.py)
+const EARLIEST_DAY = '2000-01-01';
+const MAX_PERIOD_DAYS = 3660;
+
+// Shown for events tracked with an empty name, which the SDK allows
+const EMPTY_EVENT_NAME = '(empty name)';
+
+// How many recent events are loaded at a time, and the most the API sends at once
+const RECENT_EVENTS_PAGE_SIZE = 10;
+const RECENT_EVENTS_MAX_LIMIT = 100;
+
+// How much of a property is shown before "Show more"
+const PROPERTIES_SHOWN = 6;
+const PROPERTY_VALUES_SHOWN = 5;
+const CONTEXT_VALUES_SHOWN = 5;
+
+// Names for the kinds of property values the API tells apart
+const PROPERTY_KIND_LABELS = {
+  text:    'Text',
+  number:  'Number',
+  boolean: 'Yes/No',
+  nested:  'Nested',
+  mixed:   'Mixed types',
+  null:    'Empty',
 };
 
 // MARK: Settings
@@ -107,6 +139,11 @@ const EVENTS = {
   openAbout:       'motiq:open-about',       // none
   appsChanged:     'motiq:apps-changed',     // { apps, selected }
   appSelected:     'motiq:app-selected',     // { appId } (null: all apps)
+  eventSelected:   'motiq:event-selected',   // { name }
+  periodSelected:  'motiq:period-selected',  // { period } (see js/core/period.js)
+  moreRequested:   'motiq:more-requested',   // none (more recent events)
+  filterChanged:   'motiq:filter-changed',   // { name, filter } (see js/core/property-filter.js; null: removed)
+  filtersCleared:  'motiq:filters-cleared',  // none
 };
 
 // MARK: Display

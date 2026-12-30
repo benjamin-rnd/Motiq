@@ -4,9 +4,11 @@
 // children side by side.
 //   label: heading of the card (optional)
 //
+// setLabel(text): changes the heading of a card that has one
 // setNotice(text): shows a short text in place of the content, e.g. when
 // loading failed; null shows the content again
 class CardComponent extends Component {
+  #label = null;
   #body;
   #notice;
 
@@ -17,9 +19,16 @@ class CardComponent extends Component {
     this.#notice.hidden = true;
 
     const label = this.getAttribute('label');
-    if (label) this.append(Dom.el('span', { className: 'card-label', text: label }));
+    if (label) {
+      this.#label = Dom.el('span', { className: 'card-label', text: label });
+      this.append(this.#label);
+    }
     this.#body.append(this.#notice);
     this.append(this.#body);
+  }
+
+  setLabel(text) {
+    if (this.#label) this.#label.textContent = text;
   }
 
   setNotice(text) {

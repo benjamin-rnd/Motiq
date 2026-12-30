@@ -16,6 +16,12 @@
 @import url('components/tooltip.css');
 @import url('components/dialog.css');
 @import url('components/menu.css');
+@import url('components/period-picker.css');
+@import url('components/event-list.css');
+@import url('components/property.css');
+@import url('components/filter-bar.css');
+@import url('components/context-list.css');
+@import url('components/recent-events.css');
 
 /* App shell */
 @import url('shell/layout.css');
@@ -25,3 +31,4 @@
 
 /* Pages */
 @import url('pages/overview.css');
+@import url('pages/events.css');

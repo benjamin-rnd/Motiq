@@ -10,8 +10,11 @@ sends:
     holds returning users too
 - each user has a device, OS version, color scheme and accessibility settings, and an
     engagement level that decides how often they come back
-- a session is app_launched, some view_appeared/button_tapped events and, unless the app
-    was killed, app_backgrounded
+- a session is app_launched, some custom events and, unless the app was killed,
+    app_backgrounded
+- the custom events have properties of every kind: texts, numbers, booleans, ids, nested
+    values, optional ones, and one that is sent as text or number
+- screens load slowly on an old device and on one screen, so there is a cause to find
 - some users use both apps: they share the IDFV, so their user_id is the same
 - each app has a release history; users update to a new version after a few days,
     or weeks if they turned off automatic updates
@@ -20,6 +23,7 @@ sends:
 import math
 import random
 import uuid
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 
@@ -86,12 +90,45 @@ MEAN_UPDATE_LAG_DAYS = 3
 MANUAL_UPDATE_SHARE = 0.10
 MANUAL_UPDATE_LAG_DAYS = (20, 60)
 
+SLOW_DEVICE = "iPhone SE (3rd generation)"
+SLOW_SCREEN = "detail"
+MEDIAN_LOAD_MS = 150
+
+# (product_id, price)
+PRODUCTS = [("pro_monthly", 4.99), ("pro_yearly", 39.99), ("lifetime", 79.99), ("tip_small", 0.99)]
+SEARCH_TERMS = [f"{word}{suffix}" for word in ("coffee", "lamp", "desk", "sofa", "rug", "mirror", "shelf", "curtains")
+    for suffix in ("", " small", " sale", " wood", " set", " blue", " cheap", " round")]
+
+def _purchase_properties(rng: random.Random) -> dict:
+    product_id, price = rng.choice(PRODUCTS)
+    return {"product_id": product_id, "price": price, "is_trial": rng.random() < 0.3,
+        "receipt": {"store": "app_store", "items": [{"id": product_id, "quantity": 1}]}}
+
+def _search_properties(rng: random.Random) -> dict:
+    term = SEARCH_TERMS[int(len(SEARCH_TERMS) * rng.random() ** 2)]
+    return {"query": term, "result_count": rng.randint(0, 60), "has_filters": rng.random() < 0.25}
+
+def _failure_properties(rng: random.Random) -> dict:
+    properties = {"status_code": rng.choices([500, 404, 503], weights=[5, 3, 2])[0], "endpoint": rng.choice(["/items", "/search"])}
+    if rng.random() < 0.4:
+        properties["retry_after"] = rng.randint(1, 60)
+    return properties
+
+def _preferences(rng: random.Random) -> dict:
+    switches = ("sync", "haptics", "sounds", "badge", "autoplay", "data_saver", "face_id", "weekly_digest")
+    return {"theme": rng.choice(["light", "dark", "system"]), "language": rng.choice(["de", "en", "fr"]),
+        "cache_size_mb": rng.randint(5, 480), **{f"{name}_enabled": rng.random() < 0.6 for name in switches}}
+
+# (name, share of the sessions with this event, properties)
+type ExtraEvent = tuple[str, float, Callable[[random.Random], dict]]
+
 @dataclass(frozen=True)
 class AppProfile:
     app_id: str
     screens: list[str]
     buttons: list[tuple[str, str]]  # (button_id, screen)
     releases: list[tuple[str, int]] # (version, released days ago), oldest first
+    extra_events: list[ExtraEvent]
 
     def version_on(self, days_ago: int, first_seen: int, update_lag: float) -> str:
         """The version a user runs on a day: the newest one out by then that they
@@ -107,6 +144,16 @@ APPS = {
         buttons=[("search_button", "home"), ("filter_button", "search"),
             ("add_to_favorites", "detail"), ("share_button", "detail")],
         releases=[("3.0.2", 60), ("3.1.0", 38), ("3.1.4", 24), ("3.2.0", 10), ("3.2.1", 2)],
+        extra_events=[
+            ("item_opened", 0.6, lambda rng: {"item_id": _uuid(rng), "position": rng.randint(1, 40)}),
+            ("search_performed", 0.5, _search_properties),
+            ("request_failed", 0.12, _failure_properties),
+            ("purchase_completed", 0.05, _purchase_properties),
+            ("onboarding_finished", 0.05, lambda rng: {}),
+            ("preferences_saved", 0.04, _preferences),
+            ("recommendation_carousel_scrolled_to_the_very_last_item", 0.04,
+                lambda rng: {"value": rng.choice([1, 2, 3, "1", "all"])}),
+        ],
     ),
     OTHER_APP: AppProfile(
         OTHER_APP,
@@ -114,6 +161,10 @@ APPS = {
         buttons=[("new_document", "dashboard"), ("export_button", "editor"),
             ("import_button", "library")],
         releases=[("1.3.0", 70), ("1.4.0", 40), ("1.4.1", 30), ("1.4.2", 12)],
+        extra_events=[
+            ("document_created", 0.5, lambda rng: {"template": rng.choice(["blank", "invoice", "letter"]), "document_id": _uuid(rng)}),
+            ("export_finished", 0.3, lambda rng: {"format": rng.choice(["pdf", "docx"]), "duration_s": round(rng.lognormvariate(0.9, 0.6), 2)}),
+        ],
     ),
 }
 
@@ -155,7 +206,11 @@ def _make_user(rng: random.Random) -> User:
         wifi_share=1.0 if device.startswith("iPad") else rng.uniform(0.5, 0.95),
     )
 
-def _session_events(rng: random.Random, app: AppProfile, user: User, launch: datetime,
+def _load_ms(rng: random.Random, user: User, screen: str) -> int:
+    median = MEDIAN_LOAD_MS * (2.3 if user.device_model == SLOW_DEVICE else 1) * (1.5 if screen == SLOW_SCREEN else 1)
+    return round(rng.lognormvariate(math.log(median), 0.35))
+
+def _session_events(rng: random.Random, extra_rng: random.Random, app: AppProfile, user: User, launch: datetime,
                     duration: int, app_version: str) -> list[dict]:
     session_id = _uuid(rng)
     end = launch + timedelta(seconds=duration)
@@ -182,16 +237,23 @@ def _session_events(rng: random.Random, app: AppProfile, user: User, launch: dat
     for offset in offsets:
         moment = launch + timedelta(seconds=offset)
         if rng.random() < 0.6:
-            events.append(event("view_appeared", moment, {"screen": rng.choice(app.screens)}))
+            screen = rng.choice(app.screens)
+            events.append(event("view_appeared", moment, {"screen": screen, "load_ms": _load_ms(extra_rng, user, screen)}))
         else:
             button_id, screen = rng.choice(app.buttons)
             events.append(event("button_tapped", moment, {"button_id": button_id, "screen": screen}))
+
+    # Not later than the last event so far, so they do not make a killed session longer
+    for name, share, make_properties in app.extra_events:
+        if offsets and extra_rng.random() < share:
+            moment = launch + timedelta(seconds=extra_rng.randint(1, offsets[-1]))
+            events.append(event(name, moment, make_properties(extra_rng)))
 
     if rng.random() >= KILLED_SESSION_SHARE:
         events.append(event("app_backgrounded", end, {}))
     return events
 
-def _app_usage(rng: random.Random, app: AppProfile, user: User, now: datetime) -> list[dict]:
+def _app_usage(rng: random.Random, extra_rng: random.Random, app: AppProfile, user: User, now: datetime) -> list[dict]:
     _, _, return_chance, active_days = rng.choices(
         ENGAGEMENT_LEVELS, weights=[level[1] for level in ENGAGEMENT_LEVELS])[0]
     first_seen = rng.randint(0, HISTORY_DAYS - 1)  # days ago
@@ -222,7 +284,7 @@ def _app_usage(rng: random.Random, app: AppProfile, user: User, now: datetime) -
             if launch + timedelta(seconds=duration) > now:
                 continue
             app_version = app.version_on(days_ago, first_seen, update_lag)
-            events += _session_events(rng, app, user, launch, duration, app_version)
+            events += _session_events(rng, extra_rng, app, user, launch, duration, app_version)
     return events
 
 def generate_events(now: datetime) -> list[dict]:
@@ -231,14 +293,16 @@ def generate_events(now: datetime) -> list[dict]:
     other_users = rng.sample(main_users, SHARED_USERS) + \
         [_make_user(rng) for _ in range(OTHER_APP_USERS - SHARED_USERS)]
 
+    # Separate generators, so load times, extra events and ids do not influence the other values
+    extra_rng = random.Random(RANDOM_SEED)
+    id_rng = random.Random(RANDOM_SEED)
+
     events: list[dict] = []
     for user in main_users:
-        events += _app_usage(rng, APPS[MAIN_APP], user, now)
+        events += _app_usage(rng, extra_rng, APPS[MAIN_APP], user, now)
     for user in other_users:
-        events += _app_usage(rng, APPS[OTHER_APP], user, now)
+        events += _app_usage(rng, extra_rng, APPS[OTHER_APP], user, now)
 
-    # A separate generator, so the ids do not influence the other values
-    id_rng = random.Random(RANDOM_SEED)
     return [{"event_id": _uuid(id_rng), **event} for event in events]
 
 # MARK: Seeding

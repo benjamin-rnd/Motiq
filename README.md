@@ -67,6 +67,9 @@ The dashboard needs no installation or web server:
 2. Click the gear icon and enter the base URL of your API (e.g. `http://127.0.0.1:8000`, without `/v1`) and your `API_KEY`.
 3. Click **Test connection**, then **Save**.
 
+> [!NOTE]
+> **Event Explorer shows "API not reachable", but the Overview works?** This is probably your ad blocker. Common filter lists such as EasyPrivacy block URLs that contain `/analytics/event`. Some ad blockers, e.g. uBlock Origin Lite in Safari, cannot make an exception for a page opened from disk. In that case, turn off the EasyPrivacy list in the ad blocker's settings, or open the dashboard in a browser or browser profile without an ad blocker.
+
 #### Optional: `config.js`
 The settings are stored in your browser. To keep the connection in a file instead, for example to use it in several browsers, create `config.js` from the repository root:
 
