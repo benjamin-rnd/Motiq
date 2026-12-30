@@ -39,7 +39,7 @@ class ContextListComponent extends Component {
   #moreButton(hiddenCount) {
     const button = Dom.el('button', {
       className: 'text-btn',
-      text: this.#isExpanded ? 'Show fewer' : `Show ${hiddenCount} more`,
+      text: this.#isExpanded ? 'Show less' : `Show ${hiddenCount} more`,
       attrs: { type: 'button', 'aria-expanded': String(this.#isExpanded) },
     });
     button.addEventListener('click', () => {

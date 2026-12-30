@@ -131,7 +131,7 @@ class PropertyComponent extends Component {
     const more = isComplete ? `Show ${hiddenCount} more` : `Show top ${values.length} of ${Format.number(distinctCount)}`;
     const button = Dom.el('button', {
       className: 'text-btn',
-      text: this.#isExpanded ? 'Show fewer' : more,
+      text: this.#isExpanded ? 'Show less' : more,
       attrs: { type: 'button', 'aria-expanded': String(this.#isExpanded) },
     });
     button.addEventListener('click', () => {
