@@ -49,6 +49,14 @@ class InvalidAPIKeyError(MotiqError):
     code = "invalid_api_key"
     detail = "Invalid API Key"
 
+class InvalidEventQueryError(MotiqError):
+    status_code = 422
+    code = "invalid_event_query"
+
+    def __init__(self, detail: str):
+        super().__init__(detail)
+        self.detail = detail
+
 # MARK: Reporting
 def report_error(request: Request, status_code: int, code: str, reason: str | None = None, exc: Exception | None = None):
     entry = {"code": code, "status": status_code, "method": request.method, "path": request.url.path}
