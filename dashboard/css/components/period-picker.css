@@ -1,0 +1,130 @@
+/* MARK: Period picker (<mq-period-picker>)
+  A segmented control and, for "Custom", a calendar in a popover that looks
+  and moves like the menus (see menu.css). */
+mq-period-picker .segmented span {
+  padding-inline: var(--space-3);
+  white-space: nowrap;
+}
+
+.period-popover {
+  width: var(--period-picker-width);
+  max-height: none;
+  padding: var(--space-3);
+  transform-origin: top right;
+}
+
+.period-fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-2);
+}
+
+.period-fields .input {
+  padding: 0 var(--space-2);
+  font-size: var(--text-md);
+}
+
+/* The calendar below replaces the browser's own */
+.period-fields .input::-webkit-calendar-picker-indicator {
+  display: none;
+}
+
+/* MARK: Month */
+.period-month {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: var(--space-3) 0 var(--space-1);
+  font-size: var(--text-md);
+  font-weight: var(--weight-semibold);
+}
+
+.period-month .icon-btn {
+  width: 28px;
+  height: 28px;
+  color: inherit;
+}
+
+.period-month .icon-btn:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+
+.period-month .icon-btn::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border: solid currentColor;
+  border-width: 0 0 1.5px 1.5px;
+  transform: translateX(1px) rotate(45deg);
+}
+
+.period-month .period-next::before {
+  transform: translateX(-1px) rotate(225deg);
+}
+
+/* MARK: Days */
+.period-days {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  row-gap: var(--space-0-5);
+}
+
+.period-weekday {
+  padding: var(--space-1) 0;
+  font-size: var(--text-xs);
+  color: var(--text-secondary);
+  text-align: center;
+}
+
+.period-day {
+  height: var(--control-height);
+  border: none;
+  border-radius: var(--radius-md);
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: var(--text-md);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.period-day:hover:enabled {
+  background: var(--active-bg);
+}
+
+.period-day:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+
+.period-day.is-between {
+  border-radius: 0;
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+}
+
+.period-day.is-end,
+.period-day.is-end:hover {
+  background: var(--text-primary);
+  color: var(--bg);
+  font-weight: var(--weight-semibold);
+}
+
+.period-day:focus-visible,
+.period-month .icon-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.period-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+
+.period-length {
+  margin-right: auto;
+  font-size: var(--text-sm);
+  color: var(--text-secondary);
+}

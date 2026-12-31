@@ -39,6 +39,7 @@
 
   /* Typography */
   --font: 'Inter', system-ui, -apple-system, sans-serif;
+  --font-mono: ui-monospace, Menlo, monospace;
   --text-xs: 11px;
   --text-sm: 12px;
   --text-md: 13px;
@@ -76,6 +77,10 @@
   --icon-size-sm: 16px;
   --donut-size: 120px;
   --chart-empty-height: 96px; /* a bar chart without data */
+  --column-chart-height: 180px;
+  --column-chart-height-compact: 64px;
+  --event-list-width: 300px;
+  --period-picker-width: 292px;
   --dialog-width: 440px;
   --menu-min-width: 220px;
   --menu-max-height: 320px;
@@ -89,6 +94,7 @@
 
 /* MARK: Dark theme */
 [data-theme="dark"] {
+  color-scheme: dark; /* scroll bars, date inputs and select menus */
   --bg: #141414;
   --bg-card: #1a1a1a;
   --bg-sidebar: #1a1a1a;

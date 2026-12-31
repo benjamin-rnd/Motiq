@@ -11,9 +11,11 @@ from pydantic import ValidationError
 from sqlalchemy.orm import Session
 
 import crud
+import event_explorer
 from auth import get_verified_body, verify_api_key, verify_credentials_configured
 from database import Base, engine, get_db, get_readonly_db
 from errors import register_error_handling, report_rejected_events
+from event_queries import EventQuery, get_event_query, get_filtered_event_query
 from pydantic_schemas import Event, EventBatch
 
 @asynccontextmanager
@@ -118,5 +120,22 @@ def get_environment_breakdown(app_id: AppId = None, db: Session = Depends(get_re
         "connectivity": crud.get_device_property_breakdown(db, "connectivity", app_id),
         "accessibility_features": crud.get_accessibility_features(db, app_id)
     }
+
+ScopedQuery = Annotated[EventQuery, Depends(get_event_query)]
+FilteredQuery = Annotated[EventQuery, Depends(get_filtered_event_query)]
+
+@v1.get("/analytics/events", status_code=status.HTTP_200_OK)
+def get_events(query: ScopedQuery, db: Session = Depends(get_readonly_db), key: str = Depends(verify_api_key)):
+    return {"events": event_explorer.get_event_names(db, query),
+            "filter_options": event_explorer.get_version_options(db, query)}
+
+@v1.get("/analytics/events/details", status_code=status.HTTP_200_OK)
+def get_event_details(event_name: str, query: FilteredQuery, db: Session = Depends(get_readonly_db), key: str = Depends(verify_api_key)):
+    return event_explorer.get_event_details(db, event_name, query)
+
+@v1.get("/analytics/events/recent", status_code=status.HTTP_200_OK)
+def get_recent_events(event_name: str, query: FilteredQuery, limit: Annotated[int, Query(ge=1, le=100)] = 20, before: str | None = None,
+                      db: Session = Depends(get_readonly_db), key: str = Depends(verify_api_key)):
+    return event_explorer.get_recent_events(db, event_name, query, limit, before)
 
 app.include_router(v1)

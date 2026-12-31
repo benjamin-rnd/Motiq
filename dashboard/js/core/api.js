@@ -11,11 +11,15 @@ const Api = (() => {
   // GETs a path with the saved connection settings. Throws on any failure.
   // Adds the app selected in the app switcher as ?app_id=… unless
   // forSelectedApp is false (nothing is added while all apps are selected).
-  async function get(path, { forSelectedApp = true } = {}) {
+  // params are added to the query; those that are null or undefined are left out.
+  async function get(path, { forSelectedApp = true, params = {} } = {}) {
     const { baseUrl, apiKey } = Settings.read();
     const url = new URL(`${Settings.normalizeBaseUrl(baseUrl)}${path}`);
     const appId = forSelectedApp ? Apps.selected() : null;
     if (appId !== null) url.searchParams.set('app_id', appId);
+    for (const [name, value] of Object.entries(params)) {
+      if (value != null) url.searchParams.set(name, value);
+    }
 
     let res;
     try {
